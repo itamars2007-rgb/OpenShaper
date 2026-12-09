@@ -35,6 +35,21 @@ const server = new Server(
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
     {
+      name: 'set_target_volume',
+      description: 'Adjust surfboard volume in liters by modifying deck thickness and cross-section profiles. Preserves length, width, outline, bottom rocker, section positions and fin specifications. Calculated volume tolerance is 0.01 liters. One undo step. Rejects unsupported targets.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          liters: {
+            type: 'number',
+            exclusiveMinimum: 0
+          }
+        },
+        required: ['liters']
+      }
+    },
+    {
       name: 'get_templates',
       description: 'List native surfboard starting templates.',
       inputSchema: {
@@ -315,7 +330,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args = {} } = request.params;
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume'].includes(name)) {
       throw new Error('Unknown tool');
     }
 
@@ -350,5 +365,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 await server.connect(new StdioServerTransport());
+
 
 

@@ -191,8 +191,8 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
     }
   };
 
-  capEnd(rings[0]!, pointed0 ? 0 : x0, true);
-  capEnd(rings[rings.length - 1]!, pointed1 ? length : x1, false);
+  capEnd(rings[0]!, pointed0 ? 0 : x0, false);
+  capEnd(rings[rings.length - 1]!, pointed1 ? length : x1, true);
 
   return finalizeMesh(positions, indices);
 };
@@ -554,5 +554,6 @@ const orientOutward = (
     indices[t + 2] = swap;
   }
 };
+
 
 

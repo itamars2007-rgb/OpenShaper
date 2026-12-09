@@ -168,6 +168,19 @@ async function pollClaude() {
           );
           break;
 
+        case 'set_target_volume': {
+          const fit = boardStore.getState().setTargetVolume(
+            command.args.liters
+          );
+          result = {
+            ...fit,
+            targetLiters: command.args.liters,
+            errorLiters: Math.abs(fit.after - command.args.liters),
+            board: claudeBridge.getBoard()
+          };
+          break;
+        }
+
         case 'get_templates':
           result = BOARD_TEMPLATES.map(t => ({
             name: t.name
@@ -395,4 +408,5 @@ function editSections(action: string, args: any) {
     board: claudeBridge.getBoard()
   };
 }
+
 

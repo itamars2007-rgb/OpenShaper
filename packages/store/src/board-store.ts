@@ -1,3 +1,4 @@
+﻿import { fitTargetVolume } from './target-volume';
 import type { BezierBoard, RailPresetId, RefPoints, Vec2 } from '@openshaper/kernel';
 import {
   adjustCrossSectionsToThicknessAndWidth,
@@ -70,7 +71,7 @@ export interface BoardState {
   editing: boolean;
   /**
    * When true (default), cross-sections are slaved to the rocker/deck (thickness) and
-   * outline (width) on every commit/load — editing a global curve resizes the sections in
+   * outline (width) on every commit/load ג€” editing a global curve resizes the sections in
    * that area. When false, sections keep their own thickness/width and a curve edit leaves
    * them alone (legacy `BoardCADSettings.getAdjustCrossectionThickness`, JC-4-y).
    */
@@ -102,7 +103,7 @@ export interface BoardState {
   addRefPoints: (drafts: readonly RefPointDraft[], label: string) => string[];
   /** Edit a reference point's coordinates and/or label (empty label clears it). */
   updateRefPoint: (id: string, patch: { x?: number; y?: number; label?: string }) => void;
-  /** Drag a reference point (coalesces inside a `beginEdit` … `endEdit` group). */
+  /** Drag a reference point (coalesces inside a `beginEdit` ג€¦ `endEdit` group). */
   moveRefPoint: (id: string, at: Vec2) => void;
   deleteRefPoint: (id: string) => void;
 
@@ -155,22 +156,27 @@ export interface BoardState {
   replaceSpline: (target: SplineTarget, spline: Spline) => void;
   pasteCrossSection: (index: number, spline: Spline) => void;
   /**
-   * Restyle a cross-section's rail to a named preset (50/50, 60/40 tucked, …), keeping
+   * Restyle a cross-section's rail to a named preset (50/50, 60/40 tucked, ג€¦), keeping
    * the station's width and thickness. The result is an ordinary editable profile.
    */
   applyRailPreset: (index: number, preset: RailPresetId) => void;
   /** Scale the board by independent length / width / thickness factors. */
+  setTargetVolume: (liters: number) => {
+    before: number;
+    after: number;
+    factor: number;
+  };
   scaleBoard: (fL: number, fW: number, fT: number) => void;
-  /** Switch the cross-section interpolation model (control-point ↔ sLinear). */
+  /** Switch the cross-section interpolation model (control-point ג†” sLinear). */
   setInterpolationType: (type: InterpolationType) => void;
 
-  /** Change the fin setup (single/twin/thruster/…), re-seeding default placement. */
+  /** Change the fin setup (single/twin/thruster/ג€¦), re-seeding default placement. */
   setFinSetup: (setup: FinSetup) => void;
   /** Change the fin system (FCS/Futures/glass-on). */
   setFinSystem: (system: FinSystem) => void;
   /** Toggle symmetric port/starboard pair editing. */
   setFinSymmetrical: (symmetrical: boolean) => void;
-  /** Patch one fin's parametric spec (distance, inset, base, depth, toe, cant, …). */
+  /** Patch one fin's parametric spec (distance, inset, base, depth, toe, cant, ג€¦). */
   updateFin: (index: number, patch: Partial<FinSpec>) => void;
   /** Re-place a fin from a dropped plan point (2D drag); keeps the fin's side. */
   moveFin: (index: number, point: Vec2) => void;
@@ -189,7 +195,7 @@ const MAX_HISTORY = 200;
  * What survives of the selection when history replaces `from` with `to`.
  *
  * A selection is an index into a spline, so it is kept only if that spline still
- * exists and has the same number of knots — then the index still names the same
+ * exists and has the same number of knots ג€” then the index still names the same
  * point (undoing a drag keeps the dragged point selected). Otherwise it is cleared:
  * an index into a removed station would crash the inspector, and one into a spline
  * that gained or lost knots would silently point at a different knot.
@@ -228,7 +234,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       const { board, refPoints, editing, past } = get();
       if (!board) return;
       if (editing) {
-        // Snapshot already taken at beginEdit — give it this action's name.
+        // Snapshot already taken at beginEdit ג€” give it this action's name.
         // Keep the same `past` array when the label is unchanged (every move of a
         // drag after the first), so history subscribers don't re-render per move.
         const last = past[past.length - 1];
@@ -515,7 +521,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         const preset = railPresetById(presetId);
         if (!cs || !preset) return;
         const next = applyRailProfile(cs, preset.params);
-        // Nothing to shape — a nose/tail dummy, or a collapsed station.
+        // Nothing to shape ג€” a nose/tail dummy, or a collapsed station.
         if (next === cs) return;
         const target: SplineTarget = { kind: 'crossSection', index };
         commit(
@@ -523,8 +529,31 @@ export const createBoardStore = (): StoreApi<BoardState> =>
           `Rail preset: ${preset.label}`,
         );
         // The profile is rebuilt from scratch, so any selected control point index is
-        // now meaningless — and may not even exist on the new spline.
+        // now meaningless ג€” and may not even exist on the new spline.
         set({ selection: null });
+      },
+
+      setTargetVolume: (liters) => {
+        const { board, editing, refPoints } = get();
+        if (!board) throw new Error('No board loaded');
+        if (editing) throw new Error('Finish current edit first');
+
+        const result = fitTargetVolume(board, liters);
+
+        if (result.board !== board) {
+          record(
+            result.board,
+            refPoints,
+            'Claude: Target volume'
+          );
+          set({ selection: null });
+        }
+
+        return {
+          before: result.before,
+          after: result.after,
+          factor: result.factor
+        };
       },
 
       scaleBoard: (fL, fW, fT) => {
@@ -632,3 +661,4 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       },
     };
   });
+
