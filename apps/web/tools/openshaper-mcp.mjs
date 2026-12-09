@@ -1,4 +1,4 @@
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+﻿import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   ListToolsRequestSchema,
@@ -34,6 +34,48 @@ const server = new Server(
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
+    {
+      name: 'get_cross_sections',
+      description: 'List all cross-section indices and positions in cm from the tail. Read before editing sections.',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    {
+      name: 'add_cross_section',
+      description: 'Insert a native shape-preserving editable cross-section at a position in cm from the tail. Undoable.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          position: { type: 'number', exclusiveMinimum: 0 }
+        },
+        required: ['position']
+      }
+    },
+    {
+      name: 'move_cross_section',
+      description: 'Move an interior cross-section to a new position in cm from the tail. Read current indices first and verify the returned position.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          index: { type: 'integer', minimum: 1 },
+          position: { type: 'number', exclusiveMinimum: 0 }
+        },
+        required: ['index', 'position']
+      }
+    },
+    {
+      name: 'delete_cross_section',
+      description: 'Delete an interior cross-section. Undoable. Read current indices first.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          index: { type: 'integer', minimum: 1 }
+        },
+        required: ['index']
+      }
+    },
     {
       name: 'get_fins',
       description: 'Read fin setup and all fin specifications. Lengths in cm, angles in degrees. Fin indices are zero-based.',
@@ -252,7 +294,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args = {} } = request.params;
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section'].includes(name)) {
       throw new Error('Unknown tool');
     }
 
@@ -287,3 +329,4 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 await server.connect(new StdioServerTransport());
+

@@ -1,4 +1,4 @@
-import {
+﻿import {
   FIN_SETUPS, FIN_SYSTEMS, FIN_PROFILES_LIST,
   type FinSpec, type FinSetup, type FinSystem
 } from '@openshaper/kernel';
@@ -167,6 +167,12 @@ async function pollClaude() {
           );
           break;
 
+        case 'get_cross_sections':
+        case 'add_cross_section':
+        case 'move_cross_section':
+        case 'delete_cross_section':
+          result = editSections(command.action, command.args);
+          break;
         case 'get_fins':
         case 'set_fin_setup':
         case 'set_fin_system':
@@ -293,4 +299,68 @@ function editFins(action: string, args: any) {
   }
 
   return boardStore.getState().board!.fins;
+}
+
+function editSections(action: string, args: any) {
+  const state = boardStore.getState();
+  const board = state.board;
+  if (!board) throw new Error('No board loaded');
+
+  const sections = board.crossSections;
+  let addedIndex: number | undefined;
+
+  if (action === 'add_cross_section' ||
+      action === 'move_cross_section') {
+    if (!Number.isFinite(args.position) ||
+        args.position <= 0 ||
+        args.position >= getLength(board))
+      throw new Error('Invalid section position');
+  }
+
+  if (action === 'move_cross_section' ||
+      action === 'delete_cross_section') {
+    if (!Number.isInteger(args.index) ||
+        args.index <= 0 ||
+        args.index >= sections.length - 1)
+      throw new Error('Invalid section index');
+  }
+
+  switch (action) {
+    case 'get_cross_sections':
+      break;
+
+    case 'add_cross_section':
+      addedIndex = state.addCrossSection(args.position);
+      if (addedIndex < 0)
+        throw new Error('Could not insert section');
+      break;
+
+    case 'move_cross_section':
+      state.moveCrossSection(args.index, args.position);
+      break;
+
+    case 'delete_cross_section':
+      if (sections.length <= 3)
+        throw new Error('Keep at least one real section');
+      state.deleteCrossSection(args.index);
+      break;
+
+    default:
+      throw new Error('Unknown section action');
+  }
+
+  const current = boardStore.getState().board!;
+
+  return {
+    changed: current !== board,
+    addedIndex,
+    sections: current.crossSections.map((s, index) => ({
+      index,
+      positionCm: s.position,
+      editable: index > 0 &&
+        index < current.crossSections.length - 1,
+      knots: s.spline.knots.length
+    })),
+    board: claudeBridge.getBoard()
+  };
 }
