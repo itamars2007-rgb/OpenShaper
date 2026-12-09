@@ -193,17 +193,18 @@ async function pollClaude() {
           );
           if (!template) throw new Error('Unknown template');
 
-          const previous = boardStore.getState().board;
+          const detail = {
+            template: template.name,
+            status: 'no_handler'
+          };
 
           window.dispatchEvent(new CustomEvent(
             'claude-create-board',
-            { detail: { template: template.name } }
+            { detail }
           ));
 
-          const current = boardStore.getState().board;
-
-          if (!current || current === previous)
-            throw new Error('Creation cancelled or failed');
+          if (detail.status !== 'loaded')
+            throw new Error('Template creation status: ' + detail.status);
 
           result = {
             template: template.name,
@@ -408,5 +409,6 @@ function editSections(action: string, args: any) {
     board: claudeBridge.getBoard()
   };
 }
+
 
 

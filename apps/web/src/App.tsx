@@ -105,7 +105,7 @@ import sampleBrd from './sample-board.brd?raw';
 import { boardStore } from './store';
 import { loadRefTolerance, saveRefTolerance } from './ref-tolerance';
 import { SUPPORT_URL } from './support';
-import { BOARD_TEMPLATES } from './templates';
+import { BOARD_TEMPLATES, loadBoardTemplate } from './templates';
 import { clampSectionIndex, nearestMidpointSection } from './section-index';
 import { VIEW_KEYS } from './shortcuts';
 import { useKeyboardShortcuts } from './use-keyboard-shortcuts';
@@ -920,9 +920,9 @@ function AppShell() {
   // New board from a type template ג€” loads the authentic legacy .brd geometry.
   const newFromTemplate = (name: string) => {
     const t = BOARD_TEMPLATES.find((x) => x.name === name);
-    if (!t) return;
+    if (!t) return false;
     try {
-      const { board: tBoard } = parseBrd(t.brd);
+      const tBoard = loadBoardTemplate(t);
       boardStore.getState().load(tBoard);
       setMeta({ model: t.name });
       setGhost(null);
@@ -931,11 +931,13 @@ function AppShell() {
       setRecentBoards(getRecentBoards());
       track('template_loaded', { template: t.name });
       markTemplate();
+      return true;
     } catch (err) {
       console.error('Failed to load template', err);
       // Also a bundled .brd of ours, and the only failure here with no visible
       // message at all: the click simply does nothing.
       captureError('template_load', err);
+      return false;
     }
   };
 
@@ -948,7 +950,7 @@ function AppShell() {
         t => t.name === detail.template
       );
 
-      if (!template || !hydrated.current) return;
+      if (!template || !hydrated.current) { detail.status = 'not_ready'; return; }
 
       const current = boardStore.getState().board;
 
@@ -956,9 +958,14 @@ function AppShell() {
         'Create a new ' + template.name +
         '? Save your current board before continuing. ' +
         'The current undo history will be cleared.'
-      )) return;
+      )) {
+        detail.status = 'cancelled';
+        return;
+      }
 
-      newFromTemplate(template.name);
+      detail.status = newFromTemplate(template.name)
+        ? 'loaded'
+        : 'failed';
     };
 
     window.addEventListener('claude-create-board', handler);
@@ -1914,4 +1921,6 @@ function AppShell() {
 export function App() {
   return <AppShell />;
 }
+
+
 

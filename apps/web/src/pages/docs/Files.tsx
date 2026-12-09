@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 import { BOARD_TEMPLATES } from '../../templates';
 import { DocsPage, Section, Term, Terms } from './DocsPage';
 
@@ -21,8 +21,7 @@ export default function DocsFiles() {
     >
       <Section id="templates" title="Starter templates">
         <p>
-          Three boards to start from, each real geometry rather than an approximation — inherited
-          from BoardCAD, which OpenShaper descends from.
+          Choose from original BoardCAD templates and custom OpenShaper designs, each containing editable board geometry.
         </p>
         <Terms>
           {BOARD_TEMPLATES.map((t) => (
@@ -141,7 +140,9 @@ export default function DocsFiles() {
 }
 
 const TEMPLATE_NOTES: Record<string, string> = {
+  'Retro Fish - Twin Keel': 'A wide, low-rocker fish with a swallow tail and twin fins.',
   Shortboard: 'A performance shortboard — the default board the editor opens with.',
   Funboard: 'A mid-length, between a shortboard and a longboard.',
   Longboard: 'A traditional longboard outline and rocker.',
 };
+

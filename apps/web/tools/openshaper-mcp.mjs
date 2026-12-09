@@ -64,7 +64,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         type: 'object',
         properties: {
           template: {
-            enum: ['Shortboard','Funboard','Longboard']
+            type: 'string', description: 'Exact template name returned by get_templates'
           }
         },
         required: ['template']
@@ -365,6 +365,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 await server.connect(new StdioServerTransport());
+
 
 
 

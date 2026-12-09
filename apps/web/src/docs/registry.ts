@@ -1,11 +1,11 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * What the documentation covers.
  *
  * This is the join between the app's features and `/docs`. Every entry claims
  * that a feature is documented on a particular page; `coverage.test.ts` then
- * checks that claim against the app's own definitions — the fin unions, the
- * export formats, the shortcut table, the starter templates — and fails when
+ * checks that claim against the app's own definitions ג€” the fin unions, the
+ * export formats, the shortcut table, the starter templates ג€” and fails when
  * something ships without an entry.
  *
  * What it buys: a feature can no longer be added *silently* undocumented. What it
@@ -40,7 +40,7 @@ export type FeatureKind =
 
 export interface DocEntry {
   /**
-   * Identifier as the app defines it — a `FinSetup` value, an `ExportFormat`, a
+   * Identifier as the app defines it ג€” a `FinSetup` value, an `ExportFormat`, a
    * template name, a shortcut id. Must match exactly; that's the whole point.
    */
   id: string;
@@ -72,7 +72,7 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     'pdf-1to1',
     'rail-bands',
   ]),
-  ...entries('board-template', '/docs/files', ['Shortboard', 'Funboard', 'Longboard']),
+  ...entries('board-template', '/docs/files', ['Shortboard', 'Funboard', 'Longboard', 'Retro Fish - Twin Keel']),
   // Spelled out rather than imported from the kernel on purpose: the registry is an
   // independent claim that the coverage test diffs against `RAIL_PRESETS`. Import the
   // array here and the assertion becomes `x === x`.
@@ -112,3 +112,4 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
 export function documentedIds(kind: FeatureKind): Set<string> {
   return new Set(DOC_ENTRIES.filter((e) => e.kind === kind).map((e) => e.id));
 }
+
