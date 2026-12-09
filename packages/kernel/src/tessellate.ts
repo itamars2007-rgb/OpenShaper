@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 import { getLength, getMaxThickness, getMaxWidth, getWidthAtPos, type BezierBoard } from './board';
 import {
   MIN_DIM,
@@ -33,7 +33,7 @@ export interface TessellateOptions {
   /**
    * Target edge length per face, in cm. When set (and explicit `lengthSteps` /
    * `ringSteps` are not), the step counts are derived from the board's dimensions
-   * so faces are ~uniform regardless of board size — finer values give denser meshes.
+   * so faces are ~uniform regardless of board size ג€” finer values give denser meshes.
    */
   targetFaceSize?: number;
 }
@@ -112,7 +112,7 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
   // there.
   //
   // `loftSection` floors width and thickness at MIN_DIM, so sampling a station at a
-  // tip whose true width is 0 does not give a point — it gives a 5 mm ring, and the
+  // tip whose true width is 0 does not give a point ג€” it gives a 5 mm ring, and the
   // band leading into it becomes a near-vertical wall that shades badly. But an end
   // with real width (a squash or round tail) is the opposite case: fanning it to a
   // single off-plane apex, as this used to do unconditionally, collapses a full-width
@@ -123,7 +123,7 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
   //     which is what the board actually does;
   //   - blunt: put the station on the tip itself and fan IN ITS OWN PLANE, making the
   //     cap the flat face the geometry has.
-  // Either way the mesh still spans the full length — the apex sits at 0 / `length`.
+  // Either way the mesh still spans the full length ג€” the apex sits at 0 / `length`.
   //
   // (`loftSection` itself is defined on the closed interval: `getNearestCrossSectionIndex`
   // only ever returns a real station, and the clamps collapse the pair at either tip. The
@@ -171,7 +171,7 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
     }
   }
 
-  // Fan the end ring to a hub vertex on the centerline at `capX` — the tip itself for
+  // Fan the end ring to a hub vertex on the centerline at `capX` ג€” the tip itself for
   // a pointed end (a cone), the ring's own plane for a blunt one (a flat cap). The hub
   // takes the ring's mean height, which is its centroid: the ring is symmetric about
   // y = 0 by construction (`loftRing`).
@@ -289,7 +289,7 @@ const finalizeMesh = (positions: number[], indices: number[]): BoardMesh => {
  * lateral coordinate is remapped from [0, y_out] to [y_in, y_out], so in the notch
  * the rails pull away from the centerline (when y_in == 0 the map is the identity,
  * so the solid body is unchanged). The board is built as two independent half-shells
- * (±Y); in the notch each half is sealed by a deck↔bottom "wall" (the ring loop's
+ * (ֲ±Y); in the notch each half is sealed by a deckג†”bottom "wall" (the ring loop's
  * closing edge), while in the body the wall is skipped and the halves meet at the
  * centerline. Each half's first/last ring is fanned shut so both pod tubes are closed.
  *
@@ -314,9 +314,9 @@ const tessellateCutout = (
 
   // Longitudinal stations. A uniform/cosine distribution in x under-samples the
   // concave wall where it runs nearly parallel to y (a big change in y_in over a
-  // tiny change in x → large flat facets). So seed coarse cosine stations, then
+  // tiny change in x ג†’ large flat facets). So seed coarse cosine stations, then
   // recursively subdivide any interval whose midpoint (y_in, y_out) deviates from a
-  // straight chord — concentrating rings exactly where the outline bends, so the
+  // straight chord ג€” concentrating rings exactly where the outline bends, so the
   // mesh follows the bezier with smooth, consistent facets.
   const lat = (x: number): [number, number] => {
     const { yIn, yOut } = yInOut(segments, x);
@@ -332,7 +332,7 @@ const tessellateCutout = (
     const [ib, ob] = lat(b);
     const [im, om] = lat(m);
     // Split where the curve bends (midpoint off the chord) OR where the boundary moves
-    // too far laterally across the interval (a near-vertical wall → big flat facet).
+    // too far laterally across the interval (a near-vertical wall ג†’ big flat facet).
     const dev = Math.max(Math.abs(im - (ia + ib) / 2), Math.abs(om - (oa + ob) / 2));
     const step = Math.max(Math.abs(ia - ib), Math.abs(oa - ob));
     if (
@@ -369,16 +369,60 @@ const tessellateCutout = (
     }
     let { yIn, yOut } = yInOut(segments, x);
     if (yIn < CUTOUT_EPS) yIn = 0;
-    if (yOut < yIn + CUTOUT_EPS) yOut = yIn; // collapsed tip → zero-width sliver
+    if (yOut < yIn + CUTOUT_EPS) yOut = yIn; // collapsed tip ג†’ zero-width sliver
     yIns.push(yIn);
 
-    const scale = yOut > 1e-6 ? (yOut - yIn) / yOut : 0;
+    let start = 0;
+    let end = 1;
+
+    if (yIn > 0) {
+      let peak = 0;
+      let maxWidth = -Infinity;
+
+      for (let k = 0; k <= 256; k++) {
+        const f = k / 256;
+        const p = loftPoint(section, f);
+        if (p.x > maxWidth) {
+          maxWidth = p.x;
+          peak = f;
+        }
+      }
+
+      const cut = Math.min(yIn, maxWidth);
+
+      let lo = 0;
+      let hi = peak;
+
+      for (let k = 0; k < 40; k++) {
+        const mid = (lo + hi) / 2;
+        if (loftPoint(section, mid).x < cut)
+          lo = mid;
+        else
+          hi = mid;
+      }
+
+      start = (lo + hi) / 2;
+
+      lo = peak;
+      hi = 1;
+
+      for (let k = 0; k < 40; k++) {
+        const mid = (lo + hi) / 2;
+        if (loftPoint(section, mid).x > cut)
+          lo = mid;
+        else
+          hi = mid;
+      }
+
+      end = (lo + hi) / 2;
+    }
     const right: number[] = [];
     const left: number[] = [];
     let ok = true;
     for (let i = 0; i < half; i++) {
-      const p = loftPoint(section, fs[i]!);
-      const mapped = yIn + p.x * scale; // p.x ∈ [0, yOut] → [yIn, yOut]
+      const f = start + (end - start) * fs[i]!;
+      const p = loftPoint(section, f);
+      const mapped = p.x;
       const z = p.y + section.rocker;
       if (!isFinite3(x, mapped, z)) {
         ok = false;
@@ -402,7 +446,7 @@ const tessellateCutout = (
       const a = rows[r];
       const b = rows[r + 1];
       if (!a || !b) continue;
-      // Close the deck↔bottom wall (the ring's wrap edge) only inside the notch.
+      // Close the deckג†”bottom wall (the ring's wrap edge) only inside the notch.
       const cut = yIns[r]! > CUTOUT_EPS || yIns[r + 1]! > CUTOUT_EPS;
       const lim = cut ? half : half - 1;
       for (let j = 0; j < lim; j++) {
@@ -510,3 +554,4 @@ const orientOutward = (
     indices[t + 2] = swap;
   }
 };
+
