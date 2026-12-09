@@ -1,4 +1,5 @@
-﻿import {
+﻿import { BOARD_TEMPLATES } from './templates';
+import {
   FIN_SETUPS, FIN_SYSTEMS, FIN_PROFILES_LIST,
   type FinSpec, type FinSetup, type FinSystem
 } from '@openshaper/kernel';
@@ -167,6 +168,36 @@ async function pollClaude() {
           );
           break;
 
+        case 'get_templates':
+          result = BOARD_TEMPLATES.map(t => ({
+            name: t.name
+          }));
+          break;
+
+        case 'create_board': {
+          const template = BOARD_TEMPLATES.find(
+            t => t.name === command.args.template
+          );
+          if (!template) throw new Error('Unknown template');
+
+          const previous = boardStore.getState().board;
+
+          window.dispatchEvent(new CustomEvent(
+            'claude-create-board',
+            { detail: { template: template.name } }
+          ));
+
+          const current = boardStore.getState().board;
+
+          if (!current || current === previous)
+            throw new Error('Creation cancelled or failed');
+
+          result = {
+            template: template.name,
+            board: claudeBridge.getBoard()
+          };
+          break;
+        }
         case 'get_cross_sections':
         case 'add_cross_section':
         case 'move_cross_section':
@@ -364,3 +395,4 @@ function editSections(action: string, args: any) {
     board: claudeBridge.getBoard()
   };
 }
+

@@ -35,6 +35,27 @@ const server = new Server(
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
     {
+      name: 'get_templates',
+      description: 'List native surfboard starting templates.',
+      inputSchema: {
+        type: 'object',
+        properties: {}
+      }
+    },
+    {
+      name: 'create_board',
+      description: 'Create a new board from a native template. Replaces the active document and clears undo history. Ask the user to save the current board first. Requires browser confirmation.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          template: {
+            enum: ['Shortboard','Funboard','Longboard']
+          }
+        },
+        required: ['template']
+      }
+    },
+    {
       name: 'get_cross_sections',
       description: 'List all cross-section indices and positions in cm from the tail. Read before editing sections.',
       inputSchema: {
@@ -294,7 +315,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args = {} } = request.params;
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board'].includes(name)) {
       throw new Error('Unknown tool');
     }
 
@@ -329,4 +350,5 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 await server.connect(new StdioServerTransport());
+
 

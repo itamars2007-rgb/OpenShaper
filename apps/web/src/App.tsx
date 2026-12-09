@@ -1,4 +1,4 @@
-import { stepExportSupport } from '@openshaper/export';
+﻿import { stepExportSupport } from '@openshaper/export';
 import {
   decodeShareFragment,
   parseBrd,
@@ -153,7 +153,7 @@ const ThreeDPane = memo(function ThreeDPane(props: Board3DViewProps) {
     <Suspense
       fallback={
         <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-          Loading 3D…
+          Loading 3Dג€¦
         </div>
       }
     >
@@ -179,7 +179,7 @@ function AppShell() {
   const hydrated = useRef(false);
   /**
    * A decoded shared board waiting on the "replace your work?" question. It is
-   * held here, never in boardStore, until the user says yes — which is what
+   * held here, never in boardStore, until the user says yes ג€” which is what
    * makes *Keep current* a true no-op and lets autosave keep running
    * underneath without blurring the two choices.
    */
@@ -229,14 +229,14 @@ function AppShell() {
         boardStore.getState().load(board);
       } catch (e) {
         console.error('Failed to load sample board', e);
-        // A bundled asset we ship failing to parse — the editor opens empty.
+        // A bundled asset we ship failing to parse ג€” the editor opens empty.
         captureError('sample_board', e);
       }
       return false;
     };
 
     void (async () => {
-      // Startup precedence (docs/design/share-link.md §2.3): decode the link
+      // Startup precedence (docs/design/share-link.md ֲ§2.3): decode the link
       // first, but touch nothing until the session read has resolved, so the
       // "is there work to lose?" question is answered before it is asked.
       const payload = peekSharedPayload();
@@ -248,7 +248,7 @@ function AppShell() {
         try {
           shared = await decodeShareFragment(payload);
         } catch (e) {
-          // A bad link is a bad input, not our bug — so a message, not a
+          // A bad link is a bad input, not our bug ג€” so a message, not a
           // captureError, and never the payload or the parser's own words.
           clearSharedPayload();
           showToast(shareLinkMessage(e));
@@ -282,7 +282,7 @@ function AppShell() {
     tunni: false,
   });
   // Flip one overlay and report it. These four are entirely unmeasured
-  // otherwise — the curvature comb and volume distribution in particular are
+  // otherwise ג€” the curvature comb and volume distribution in particular are
   // expensive to maintain, so knowing whether anyone turns them on is the
   // difference between investing in them and retiring them.
   // One path for the View menu and the sidebar checkboxes. Stable, so the memo'd
@@ -322,7 +322,7 @@ function AppShell() {
   }, [refPoints]);
 
   // Specs (and the distribution overlay) read the settled board so they don't
-  // re-integrate on every drag move — see useSettledBoard. The integrals run in
+  // re-integrate on every drag move ג€” see useSettledBoard. The integrals run in
   // the specs worker; previous values hold during recompute (no flicker).
   const settledBoard = useSettledBoard();
   const workerResult = useSpecsWorker(settledBoard, {
@@ -335,7 +335,7 @@ function AppShell() {
   // calls per settled-board change.
   const volumeDist = workerResult?.distribution;
 
-  // View-state restore: active tab, per-pane 2D framing, 3D camera pose —
+  // View-state restore: active tab, per-pane 2D framing, 3D camera pose ג€”
   // read once at boot (synchronous localStorage), then live changes are
   // debounce-persisted. Each pane's stored framing is "pending" until that
   // pane first mounts and applies it; afterwards remounts auto-fit as usual.
@@ -345,7 +345,7 @@ function AppShell() {
   const pendingViews2d = useRef({ ...bootViewState.current.views2d });
   // `pickedView` is what the user chose (and what gets persisted); `view` is what
   // this tier can actually show. Deriving rather than correcting the state means a
-  // phone renders Outline over a stored `quad` without destroying that preference —
+  // phone renders Outline over a stored `quad` without destroying that preference ג€”
   // widen the window and quad comes straight back.
   const [pickedView, setPickedView] = useState<View>(bootViewState.current.view);
   // Sidebar shape (rail folded, which sections are open, which the user owns). Lives
@@ -412,9 +412,9 @@ function AppShell() {
   const views = VIEW_KEYS.filter((v) => isViewAvailable(v.view, tier));
 
   // Switching view re-opens the sections that view is for and shuts the ones it is
-  // not — but only for sections the user has never toggled themselves (`touched`).
+  // not ג€” but only for sections the user has never toggled themselves (`touched`).
   // Keyed on the *derived* view, so a phone falling back off `quad` gets the sections
-  // for what it is actually showing — and in Split, on the two panes actually on
+  // for what it is actually showing ג€” and in Split, on the two panes actually on
   // screen rather than on the layout, so re-pointing a half re-opens its tools.
   // `applyViewChange` returns the same object when nothing moves, so the first
   // render does not re-persist what it just restored.
@@ -424,7 +424,7 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, split.top, split.bottom]);
 
-  // Which editors get used is invisible to autocapture — the panes are
+  // Which editors get used is invisible to autocapture ג€” the panes are
   // canvases. Recorded once per session per view (markView dedupes) so the
   // question "is 3D a core tool or a curiosity" becomes answerable without a
   // per-click stream.
@@ -454,14 +454,14 @@ function AppShell() {
     if (isShort && sheetSnap === 'peek') setSheetSnap('closed');
   }
   // The sheet is fixed over the viewport bottom whenever it is mounted, so the
-  // view area must reserve its peek height — and reclaim it when it is closed.
+  // view area must reserve its peek height ג€” and reclaim it when it is closed.
   const sheetOpen = !isDesktop && sheetSnap !== 'closed';
-  // "Showing panels" means more than the peek readout — at `peek` the button's
+  // "Showing panels" means more than the peek readout ג€” at `peek` the button's
   // job is still to reveal them, so it opens rather than closes.
   const panelsShowing = sheetSnap === 'half' || sheetSnap === 'full';
 
   // Publish the sheet's footprint so fixed elements outside this tree (the toast
-  // stack, the consent banner) can sit clear of it — and reclaim the space when
+  // stack, the consent banner) can sit clear of it ג€” and reclaim the space when
   // it closes.
   useEffect(() => {
     const root = document.documentElement;
@@ -537,7 +537,7 @@ function AppShell() {
   ghostRef.current = ghost;
 
   // Continuous autosave: after every committed change to the board, its
-  // metadata, or the ghost, snapshot the session to IndexedDB (debounced —
+  // metadata, or the ghost, snapshot the session to IndexedDB (debounced ג€”
   // store commits land on pointer-up, so this coalesces bursts of edits).
   const persistSession = useCallback(() => {
     const b = boardStore.getState().board;
@@ -558,7 +558,7 @@ function AppShell() {
   }, [board, refPoints, meta, ghost, persistSession]);
   // A pending save must not outlive the editor. `boardStore` is a module
   // singleton, so a timer left running after unmount would write whatever board
-  // the *next* mount holds into the session — the tests unmount between cases,
+  // the *next* mount holds into the session ג€” the tests unmount between cases,
   // and that stray write made a later "empty browser" case find existing work.
   useEffect(() => () => window.clearTimeout(sessionSaveTimer.current), []);
   // Flush a pending debounce when the tab is being closed/backgrounded, so
@@ -602,7 +602,7 @@ function AppShell() {
   }, [settings.adjustCrossSectionThickness]);
   // Imperative view commands for the 2D editor panes (fit / life-size).
   // The `seq` counter ensures the same command kind can be fired multiple times
-  // — each menu press increments it, which triggers the SplineEditor effect.
+  // ג€” each menu press increments it, which triggers the SplineEditor effect.
   const [viewCmd, setViewCmd] = useState<{ seq: number; kind: 'fit' | 'lifeSize' } | undefined>(
     undefined,
   );
@@ -641,7 +641,7 @@ function AppShell() {
   const lastReal = Math.max(1, sectionCount - 2);
   const clampedCs = clampSectionIndex(csIndex, sectionCount);
 
-  // The active station's length position. Derived unconditionally — the toggle
+  // The active station's length position. Derived unconditionally ג€” the toggle
   // governs whether the guide is drawn, not whether the position is known.
   const activeSectionX = board ? (board.crossSections[clampedCs]?.position ?? null) : null;
 
@@ -725,7 +725,7 @@ function AppShell() {
   // Checked, not cast: an unknown value from a file would make the weight NaN.
   const foamType = FOAM_TYPES.find((f) => f === meta.foamType) ?? 'PU';
   const glassSchedule = GLASS_SCHEDULES.find((g) => g === meta.glassSchedule) ?? '4+4';
-  // Weight estimate: specs.area (planshape area cm²) comes from the worker result —
+  // Weight estimate: specs.area (planshape area cmֲ²) comes from the worker result ג€”
   // same value as getArea(settledBoard) but without a redundant main-thread kernel call.
   const weight = useMemo(
     () =>
@@ -746,7 +746,7 @@ function AppShell() {
       tunni: overlayToggles.tunni,
       verticalMarkers: verticalMarkers.length ? verticalMarkers : undefined,
       // Cross-pane "sliding location": the hovered board-x as a solid-inside / dashed
-      // probe in every length-axis pane (the hovered pane included — it tracks the cursor).
+      // probe in every length-axis pane (the hovered pane included ג€” it tracks the cursor).
       scrubProbe: longitudinal && scrubX != null ? scrubX : undefined,
       distribution: longitudinal ? volumeDist : undefined,
       // Plan footprint + box on the outline; blade silhouette on the rocker (rail) view.
@@ -759,8 +759,8 @@ function AppShell() {
     };
   };
 
-  // Read-only ghost splines per pane: the reference (ghost) board comparison, plus — for
-  // the cross-section pane — the live interpolated section at the scrub x and faint
+  // Read-only ghost splines per pane: the reference (ghost) board comparison, plus ג€” for
+  // the cross-section pane ג€” the live interpolated section at the scrub x and faint
   // neighbour stations (fairing context).
   const ghostSplinesFor = (kind: EditorKind): Spline[] | undefined => {
     const out: Spline[] = [];
@@ -807,7 +807,7 @@ function AppShell() {
   const toastTimer = useRef<number | undefined>(undefined);
   /**
    * Transient notice, auto-dismissed. Mostly failures (file-open, pop-up
-   * blocked), but Share reuses it to confirm a copy — same 6s toast either way.
+   * blocked), but Share reuses it to confirm a copy ג€” same 6s toast either way.
    */
   const showToast = (message: string) => {
     setToast(message);
@@ -836,7 +836,7 @@ function AppShell() {
     // never depends on the worker having responded yet (selectSpecs is memoized).
     const sheetSpecs = specs ?? selectSpecs(board);
     if (!openHtmlInNewTab(specSheetHtmlFor(board, sheetSpecs, meta, units, board.fins))) {
-      showToast('Pop-up blocked — allow pop-ups to open the spec sheet.');
+      showToast('Pop-up blocked ג€” allow pop-ups to open the spec sheet.');
     }
   };
 
@@ -883,7 +883,7 @@ function AppShell() {
       // free-text `message` with line numbers and positions interpolated in,
       // which would be a useless high-cardinality breakdown. Giving the type a
       // stable `code` in @openshaper/io is the follow-up that would make
-      // warning *kinds* analysable. The file name is never sent — user content.
+      // warning *kinds* analysable. The file name is never sent ג€” user content.
       track('board_imported', {
         source: sourceExtension(file.name),
         warning_count: warnings.length,
@@ -917,7 +917,7 @@ function AppShell() {
     }
   };
 
-  // New board from a type template — loads the authentic legacy .brd geometry.
+  // New board from a type template ג€” loads the authentic legacy .brd geometry.
   const newFromTemplate = (name: string) => {
     const t = BOARD_TEMPLATES.find((x) => x.name === name);
     if (!t) return;
@@ -939,6 +939,34 @@ function AppShell() {
     }
   };
 
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      const template = BOARD_TEMPLATES.find(
+        t => t.name === detail.template
+      );
+
+      if (!template || !hydrated.current) return;
+
+      const current = boardStore.getState().board;
+
+      if (current && !window.confirm(
+        'Create a new ' + template.name +
+        '? Save your current board before continuing. ' +
+        'The current undo history will be cleared.'
+      )) return;
+
+      newFromTemplate(template.name);
+    };
+
+    window.addEventListener('claude-create-board', handler);
+
+    return () => {
+      window.removeEventListener('claude-create-board', handler);
+    };
+  });
   /** Load a board that was previously recorded in the recent list. */
   const loadFromRecent = (entry: { name: string; boardJson: string }, position: number) => {
     try {
@@ -952,7 +980,7 @@ function AppShell() {
       // The only return-visitor signal available on the anonymous baseline:
       // the recent list lives in localStorage, so reopening from it proves a
       // repeat visit without any persistent analytics identity. Retention
-      // insights can't see this. The board name is deliberately omitted — it's
+      // insights can't see this. The board name is deliberately omitted ג€” it's
       // user content; position alone says whether the list is browsed or only
       // ever used for the newest entry.
       track('recent_board_opened', { position });
@@ -970,7 +998,7 @@ function AppShell() {
    * Presentation is reset rather than inherited: the sender's framing, camera
    * and selected station are artifacts of their editing session, not a view of
    * the board. The recipient's own units and 3D appearance settings are left
-   * alone — those are preferences, not state belonging to this board.
+   * alone ג€” those are preferences, not state belonging to this board.
    */
   const adoptSharedBoard = ({
     board: sBoard,
@@ -982,7 +1010,7 @@ function AppShell() {
     // was never edited here.
     boardStore.getState().load(sBoard, sRefs);
     setMeta(sMeta);
-    // Clearing the state is not enough on its own — the autosave that follows
+    // Clearing the state is not enough on its own ג€” the autosave that follows
     // rewrites the session record without ghostJson, so a reload cannot
     // resurrect a comparison board belonging to the previous workspace.
     setGhost(null);
@@ -990,7 +1018,7 @@ function AppShell() {
     const model = sMeta.model?.trim();
     // The suffix is a display name for the recent list only; meta.model itself
     // is untouched. Two shared boards with the same model collide and the newer
-    // replaces the older — the same de-duplication every other entry gets.
+    // replaces the older ג€” the same de-duplication every other entry gets.
     recordRecentBoard(
       model ? `${model} (shared)` : 'Shared board',
       writeBoardJson(sBoard, metadata, sRefs),
@@ -1015,7 +1043,7 @@ function AppShell() {
     clearSharedPayload();
     setPendingShare(null);
     showToast('Shared board opened as an editable copy. Changes stay in this browser.');
-    // Count only — see docs/design/analytics.md.
+    // Count only ג€” see docs/design/analytics.md.
     track('shared_board_opened');
   };
   // The mount effect closes over the first render, and it is the one caller
@@ -1027,7 +1055,7 @@ function AppShell() {
   const traceInput = useRef<HTMLInputElement>(null);
   // Which view a just-opened file picker targets (File menu / Sidebar share the input).
   const pendingTraceView = useRef<TraceView>('outline');
-  // Refs only, so it is stable — the memoized Sidebar receives it.
+  // Refs only, so it is stable ג€” the memoized Sidebar receives it.
   const openTracePicker = useCallback((view: TraceView) => {
     pendingTraceView.current = view;
     traceInput.current?.click();
@@ -1037,7 +1065,7 @@ function AppShell() {
     e.target.value = '';
     if (!file) return;
     // Distinctive feature (shape from a photo) with zero visibility until now.
-    // Only the target view is sent — never the image or its name.
+    // Only the target view is sent ג€” never the image or its name.
     track('trace_image_loaded', { target: pendingTraceView.current });
     trace.loadImage(pendingTraceView.current, file, board ? getLength(board) : 0);
   };
@@ -1082,7 +1110,7 @@ function AppShell() {
       onSelect: () => newFromTemplate(t.name),
     })),
     { kind: 'separator' },
-    { kind: 'action', label: 'Open…', onSelect: () => fileInput.current?.click() },
+    { kind: 'action', label: 'Openג€¦', onSelect: () => fileInput.current?.click() },
     {
       kind: 'action',
       label: 'Save',
@@ -1090,10 +1118,10 @@ function AppShell() {
       disabled: !board,
       onSelect: saveBoardFile,
     },
-    // Reaches the command palette for free — it derives from these menus.
+    // Reaches the command palette for free ג€” it derives from these menus.
     {
       kind: 'action',
-      label: 'Share…',
+      label: 'Shareג€¦',
       disabled: !board,
       onSelect: () => setShareOpen(true),
     },
@@ -1119,7 +1147,7 @@ function AppShell() {
           { kind: 'separator' } as MenuItem,
         ] satisfies MenuItem[])
       : []),
-    { kind: 'action', label: 'Load trace image…', onSelect: () => openTracePicker('outline') },
+    { kind: 'action', label: 'Load trace imageג€¦', onSelect: () => openTracePicker('outline') },
   ];
 
   // STEP cannot describe a concave (swallow / fish) tail yet, so the item is
@@ -1147,23 +1175,23 @@ function AppShell() {
     })),
     {
       kind: 'action',
-      label: 'STEP (surfaces)…',
+      label: 'STEP (surfaces)ג€¦',
       disabled: !board || stepSupport?.ok === false,
       title: stepSupport?.ok === false ? stepSupport.reason : undefined,
       onSelect: () => setStepDialogOpen(true),
     },
     {
       kind: 'action',
-      label: 'PDF 1:1…',
+      label: 'PDF 1:1ג€¦',
       disabled: !board,
       onSelect: () => setPdfDialogOpen(true),
     },
     {
       kind: 'action',
-      label: 'Rail bands…',
+      label: 'Rail bandsג€¦',
       disabled: !board,
       onSelect: () => {
-        // Opening is interest, exporting is use; the gap between the two is the signal —
+        // Opening is interest, exporting is use; the gap between the two is the signal ג€”
         // the same pair `hws_template_opened` / `hws_template_exported` measures. It
         // matters more here than for a one-click format, because this dialog asks the
         // shaper to choose a marking mode before it will give them anything.
@@ -1173,7 +1201,7 @@ function AppShell() {
     },
     {
       kind: 'action',
-      label: 'Spec sheet…',
+      label: 'Spec sheetג€¦',
       disabled: !board,
       onSelect: () => {
         track('spec_sheet_opened');
@@ -1184,7 +1212,7 @@ function AppShell() {
     { kind: 'label', label: 'Templates' },
     {
       kind: 'action',
-      label: 'Hollow Wood Frame…',
+      label: 'Hollow Wood Frameג€¦',
       disabled: !board,
       onSelect: () => {
         // Templating is the roadmap phase currently in progress, and shipped
@@ -1234,7 +1262,7 @@ function AppShell() {
     { kind: 'separator' },
     {
       kind: 'action',
-      label: 'Settings…',
+      label: 'Settingsג€¦',
       onSelect: () => setSettingsOpen(true),
     },
   ];
@@ -1309,9 +1337,9 @@ function AppShell() {
       onSelect: () => {
         setUnitKey(u.key);
         // Imperial vs metric vs fractional inches is the clearest read on who
-        // the audience actually is — a US shaper working in fractions wants
+        // the audience actually is ג€” a US shaper working in fractions wants
         // different defaults from a European one in millimetres.
-        // `from` makes the switch direction readable (metric → imperial is a
+        // `from` makes the switch direction readable (metric ג†’ imperial is a
         // different story from the reverse); re-picking the current unit is
         // not a change, so it sends nothing.
         if (u.key !== unitKey) track('units_changed', { units: u.key, from: unitKey });
@@ -1322,7 +1350,7 @@ function AppShell() {
   const boardMenu: MenuItem[] = [
     ghost
       ? { kind: 'action', label: 'Clear ghost', onSelect: () => setGhost(null) }
-      : { kind: 'action', label: 'Open ghost…', onSelect: () => ghostInput.current?.click() },
+      : { kind: 'action', label: 'Open ghostג€¦', onSelect: () => ghostInput.current?.click() },
     { kind: 'separator' },
     // The model drives the integrated specs (volume / CoM / distribution); the 2D/3D
     // previews always render the control-point surface (see kernel InterpolationType).
@@ -1406,7 +1434,7 @@ function AppShell() {
     units,
     longitudinal,
     // The cross-section pane has no length axis, so `EditorPane` drops the station
-    // markers, the scrub and the trace props for it — passing them uniformly here
+    // markers, the scrub and the trace props for it ג€” passing them uniformly here
     // keeps that one decision in one place.
     sectionMarkers,
     onPickSection: setCsIndex,
@@ -1429,7 +1457,7 @@ function AppShell() {
 
   /**
    * One pane of a multi-pane layout. Quad and Split show the same panes with the
-   * same wiring — the layout decides only how many there are and, through
+   * same wiring ג€” the layout decides only how many there are and, through
    * `titleControl`, whether the heading names the pane or picks it.
    */
   const layoutPane = (kind: SplitPaneKind, titleControl?: React.ReactNode) => {
@@ -1451,14 +1479,14 @@ function AppShell() {
         {...editorPaneProps(kind)}
         titleControl={titleControl}
         // In Split the heading is the pane picker, so there is no title left to
-        // double-click — and no single sensible target for it either.
+        // double-click ג€” and no single sensible target for it either.
         onTitleDoubleClick={titleControl ? undefined : () => selectView(kind)}
       />
     );
   };
 
-  // The four quad panes, arranged either as a 2×2 grid (desktop) or a vertical
-  // scrolling stack (compact) — the panes themselves are identical in both. Only
+  // The four quad panes, arranged either as a 2ֳ—2 grid (desktop) or a vertical
+  // scrolling stack (compact) ג€” the panes themselves are identical in both. Only
   // built for the view that uses them: the phone tier never offers quad, and this
   // array carries the lazy 3D panel.
   const quadPanes =
@@ -1515,7 +1543,7 @@ function AppShell() {
   return (
     <div className="flex h-full flex-col">
       {/* Two 44px rows cost 88px, which is 23% of a landscape phone. Where height
-          is the scarce axis they sit side by side as one 44px row instead — the
+          is the scarce axis they sit side by side as one 44px row instead ג€” the
           wordmark and the Coffee link drop out to make the width work. */}
       <div
         className={cn(
@@ -1523,7 +1551,7 @@ function AppShell() {
           isShort ? 'items-center' : 'flex-col',
         )}
       >
-        {/* Row 1 — application menubar */}
+        {/* Row 1 ג€” application menubar */}
         <div className="flex h-11 shrink-0 items-center gap-1 px-1.5 sm:gap-2 sm:px-2">
           <a
             href="/"
@@ -1586,7 +1614,7 @@ function AppShell() {
                 buttonVariants({ variant: 'ghost', size: 'sm' }),
                 'hidden text-primary hover:text-primary sm:inline-flex',
               )}
-              title="Buy me a coffee — OpenShaper is free & open-source"
+              title="Buy me a coffee ג€” OpenShaper is free & open-source"
             >
               <CoffeeIcon className="size-4" />
               Coffee
@@ -1594,7 +1622,7 @@ function AppShell() {
           )}
         </div>
 
-        {/* Row 2 — view tabs. The tabs scroll horizontally on narrow screens while the
+        {/* Row 2 ג€” view tabs. The tabs scroll horizontally on narrow screens while the
             unit selector and (mobile) Panels toggle stay pinned to the right. */}
         <div
           className={cn(
@@ -1611,7 +1639,7 @@ function AppShell() {
               <Fragment key={v.view}>{tab(v.view, v.tabLabel)}</Fragment>
             ))}
           </div>
-          {/* On a phone this row has no room for it — it moves into the sheet,
+          {/* On a phone this row has no room for it ג€” it moves into the sheet,
               where the current unit stays visible next to the dimensions it
               formats. See `UnitSelect`. */}
           {!isPhone && (
@@ -1716,7 +1744,7 @@ function AppShell() {
                 <div className="flex items-baseline gap-3">
                   <ViewToggleTitle onDoubleClick={() => selectView('quad')}>3D</ViewToggleTitle>
                   <span className="text-xs text-muted-foreground">
-                    drag to orbit • scroll to zoom
+                    drag to orbit ג€¢ scroll to zoom
                   </span>
                 </div>
                 <ThreeDControls settings={view3d} onChange={patchView3d} />
@@ -1762,7 +1790,7 @@ function AppShell() {
       {importNotice && (
         <Toast onClick={() => setImportNotice(null)}>
           <span className="font-medium">Imported with changes:</span>{' '}
-          {importNotice.map((w) => w.message).join(' · ')}
+          {importNotice.map((w) => w.message).join(' ֲ· ')}
         </Toast>
       )}
 
@@ -1811,7 +1839,7 @@ function AppShell() {
             setShareOpen(false);
             showToast('Share link copied');
             // Count only. No property here may derive from the URL, the board,
-            // its metadata or its dimensions — see docs/design/analytics.md.
+            // its metadata or its dimensions ג€” see docs/design/analytics.md.
             track('share_link_copied');
           }}
           onDownloadBoard={saveBoardFile}
@@ -1886,3 +1914,4 @@ function AppShell() {
 export function App() {
   return <AppShell />;
 }
+
