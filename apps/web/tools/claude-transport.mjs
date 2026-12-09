@@ -1,10 +1,10 @@
-﻿import { createServer } from 'node:http';
+import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
 const pending = new Map();
 const queue = [];
 
-export function sendCommand(action, args = {}) {
+function sendCommand(action, args = {}) {
   return new Promise((resolve, reject) => {
     const id = randomUUID();
 
@@ -37,6 +37,27 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
 
+  if (req.method === 'POST' && req.url === '/command') {
+    try {
+      let body = '';
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 1048576) {
+          res.writeHead(413);
+          return res.end();
+        }
+      }
+      const { action, args } = JSON.parse(body);
+      const result = await sendCommand(action, args);
+      return res.end(JSON.stringify({ result }));
+    } catch (error) {
+      res.writeHead(500);
+      return res.end(JSON.stringify({
+        error: String(error.message)
+      }));
+    }
+  }
+
   if (req.method === 'GET' && req.url === '/next') {
     let command = null;
     while (queue.length) {
@@ -54,7 +75,7 @@ const server = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 65536) {
+        if (body.length > 1048576) {
           res.writeHead(413);
           return res.end();
         }

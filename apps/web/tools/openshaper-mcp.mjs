@@ -1,10 +1,31 @@
-﻿import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   ListToolsRequestSchema,
   CallToolRequestSchema
 } from '@modelcontextprotocol/sdk/types.js';
-import { sendCommand } from './claude-transport.mjs';
+async function sendCommand(action, args = {}) {
+  const response = await fetch(
+    'http://127.0.0.1:47831/command',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Origin': 'http://localhost:5173'
+      },
+      body: JSON.stringify({ action, args }),
+      signal: AbortSignal.timeout(20000)
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || data.error) {
+    throw new Error(data.error || 'Bridge request failed');
+  }
+
+  return data.result;
+}
 
 const server = new Server(
   { name: 'openshaper', version: '1.0.0' },
@@ -13,6 +34,188 @@ const server = new Server(
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
+    {
+      name: 'get_fins',
+      description: 'Read fin setup and all fin specifications. Lengths in cm, angles in degrees. Fin indices are zero-based.',
+      inputSchema: { type: 'object', properties: {} }
+    },
+    {
+      name: 'set_fin_setup',
+      description: 'Set fin configuration. Changing setup creates native default fin specifications.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          setup: {
+            enum: ['none','single','twin','thruster','quad','2+1','5-fin']
+          }
+        },
+        required: ['setup']
+      }
+    },
+    {
+      name: 'set_fin_system',
+      description: 'Choose fin mounting system.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          system: {
+            enum: ['glass-on','fcs-ii','fcs-x2','futures']
+          }
+        },
+        required: ['system']
+      }
+    },
+    {
+      name: 'set_fin_symmetry',
+      description: 'Enable or disable mirrored side-fin editing.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          symmetrical: { type: 'boolean' }
+        },
+        required: ['symmetrical']
+      }
+    },
+    {
+      name: 'update_fin',
+      description: 'Edit one fin by zero-based index. Distances in cm and angles in degrees. Read get_fins first. Symmetry may update the opposite fin too. Sweep is extra rake beyond the native profile.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          index: { type: 'integer', minimum: 0 },
+          patch: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              trailingFromTail: { type: 'number', minimum: 0 },
+              insetFromRail: { type: 'number', minimum: 0 },
+              base: { type: 'number', minimum: 1, maximum: 40 },
+              depth: { type: 'number', minimum: 1, maximum: 40 },
+              sweep: { type: 'number', minimum: -30, maximum: 60 },
+              toe: { type: 'number', minimum: -10, maximum: 15 },
+              cant: { type: 'number', minimum: 0, maximum: 30 },
+              profile: {
+                enum: ['thruster','single','noserider','keel']
+              },
+              foil: {
+                enum: ['flat','80/20','50/50']
+              }
+            }
+          }
+        },
+        required: ['index','patch']
+      }
+    },
+    {
+      name: 'get_geometry',
+      description: 'Read complete editable surfboard geometry. Units are centimeters. Longitudinal x starts at the tail.',
+      inputSchema: { type: 'object', properties: {} }
+    },
+    {
+      name: 'get_curve',
+      description: 'Read a Bezier curve including all knots and tangent handles.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          target: {
+            type: 'object',
+            properties: {
+              kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
+              index: { type: 'integer', minimum: 0 }
+            },
+            required: ['kind']
+          }
+        },
+        required: ['target']
+      }
+    },
+    {
+      name: 'replace_curve',
+      description: 'Replace an editable Bezier curve. Read existing geometry first and preserve its native structure. Supports outline, swallow tail, rocker, deck and cross-section shaping. Coordinates and tangent handles are in centimeters. Changes are undoable.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          target: {
+            type: 'object',
+            properties: {
+              kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
+              index: { type: 'integer', minimum: 0 }
+            },
+            required: ['kind']
+          },
+          spline: {
+            type: 'object',
+            properties: {
+              knots: {
+                type: 'array',
+                minItems: 2,
+                maxItems: 100,
+                items: {
+                  type: 'object',
+                  properties: {
+                    end: {
+                      type: 'object',
+                      properties: {
+                        x: { type: 'number' },
+                        y: { type: 'number' }
+                      },
+                      required: ['x', 'y']
+                    },
+                    tangentToPrev: {
+                      type: 'object',
+                      properties: {
+                        x: { type: 'number' },
+                        y: { type: 'number' }
+                      },
+                      required: ['x', 'y']
+                    },
+                    tangentToNext: {
+                      type: 'object',
+                      properties: {
+                        x: { type: 'number' },
+                        y: { type: 'number' }
+                      },
+                      required: ['x', 'y']
+                    },
+                    continuous: { type: 'boolean' }
+                  },
+                  required: [
+                    'end',
+                    'tangentToPrev',
+                    'tangentToNext',
+                    'continuous'
+                  ]
+                }
+              }
+            },
+            required: ['knots']
+          }
+        },
+        required: ['target', 'spline']
+      }
+    },
+    {
+      name: 'get_rail_presets',
+      description: 'List native professional surfboard rail profiles.',
+      inputSchema: { type: 'object', properties: {} }
+    },
+    {
+      name: 'apply_rail',
+      description: 'Apply a native rail preset to an interior cross-section. Read geometry and available presets first.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          index: { type: 'integer', minimum: 1 },
+          preset: { type: 'string' }
+        },
+        required: ['index', 'preset']
+      }
+    },
+    {
+      name: 'redo',
+      description: 'Redo the last undone board edit.',
+      inputSchema: { type: 'object', properties: {} }
+    },
     {
       name: 'get_board',
       description: 'Read the current surfboard dimensions, volume and rocker.',
@@ -49,7 +252,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args = {} } = request.params;
 
-    if (!['get_board', 'resize_board', 'undo'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin'].includes(name)) {
       throw new Error('Unknown tool');
     }
 

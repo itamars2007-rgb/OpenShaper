@@ -152,6 +152,7 @@ export interface BoardState {
   /** Move a real cross-section to a new longitudinal position. */
   moveCrossSection: (index: number, position: number) => void;
   /** Replace a cross-section's whole spline (e.g. paste a copied section shape). */
+  replaceSpline: (target: SplineTarget, spline: Spline) => void;
   pasteCrossSection: (index: number, spline: Spline) => void;
   /**
    * Restyle a cross-section's rail to a named preset (50/50, 60/40 tucked, …), keeping
@@ -474,6 +475,28 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         const next = moveCrossSectionPosition(board, index, position);
         if (next === board) return;
         commit(next, 'Move cross-section');
+      },
+
+      replaceSpline: (target, spline) => {
+        const { board } = get();
+        if (!board) return;
+
+        if (target.kind === 'crossSection') {
+          if (target.index <= 0 ||
+              target.index >= board.crossSections.length - 1) {
+            throw new Error('Invalid cross-section index');
+          }
+          commit(
+            enforceJunctions(withSpline(board, target, spline), target),
+            'Claude: Replace cross-section'
+          );
+        } else {
+          editSpline(target, 'Claude: Replace curve', () =>
+            withSpline(board, target, spline)
+          );
+        }
+
+        set({ selection: null });
       },
 
       pasteCrossSection: (index, spline) => {
