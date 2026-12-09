@@ -1,6 +1,7 @@
+﻿import { loftCrossSection } from './loft';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { splineFromKnots, valueAt } from './bezier-spline';
+import { splineFromKnots, valueAt, valueAtReverse } from './bezier-spline';
 import { board, getDeckAtPos, getRockerAtPos, getWidthAtPos } from './board';
 import { hasTailCutout, yInOut, cachedOutlineSegments } from './outline-cutout';
 import { knotFromArray } from './knot';
@@ -35,7 +36,7 @@ describe('deckZAt / bottomZAt', () => {
     }
   });
 
-  it('box board with linear rocker: z follows slope·x exactly', () => {
+  it('box board with linear rocker: z follows slopeֲ·x exactly', () => {
     const k = 0.08;
     const b = boxBoard({ length: 100, halfWidth: 20, thickness: 5, rockerSlope: k });
     for (const x of [10, 50, 90]) {
@@ -70,22 +71,52 @@ describe('deckZAt / bottomZAt', () => {
     expect(Number.isNaN(bottomZAt(b, 105, 0))).toBe(true);
   });
 
-  it('swallow tail: agrees with the cutout lateral remap', () => {
+  it('swallow tail: agrees with direct section clipping', () => {
     const b = swallowBoard();
     expect(hasTailCutout(b.outline)).toBe(true);
-    const x = 9; // inside the notch
-    const { yIn, yOut } = yInOut(cachedOutlineSegments(b.outline), x);
-    expect(yIn).toBeGreaterThan(0.5);
-    // The inner wall welds to the section start: bottom of the wall = rocker.
-    expect(bottomZAt(b, x, yIn)).toBeCloseTo(getRockerAtPos(b, x), 3);
-    // Mid-band: a real surface span.
-    const yMid = (yIn + yOut) / 2;
-    expect(deckZAt(b, x, yMid)).toBeGreaterThan(bottomZAt(b, x, yMid));
+
+    for (const x of [3, 6, 9, 12, 15]) {
+      const { yIn, yOut } =
+        yInOut(cachedOutlineSegments(b.outline), x);
+
+      expect(yIn).toBeGreaterThan(0);
+      expect(yOut).toBeGreaterThan(yIn);
+
+      const cs = loftCrossSection(b, x);
+      expect(cs).not.toBeNull();
+
+      const rocker = getRockerAtPos(b, x);
+
+      for (const f of [0, 0.25, 0.5, 0.75]) {
+        const y = yIn + (yOut - yIn) * f;
+
+        const expectedBottom =
+          valueAt(cs!.spline, y) + rocker;
+
+        const expectedDeck =
+          valueAtReverse(cs!.spline, y) + rocker;
+
+        expect(bottomZAt(b, x, y))
+          .toBeCloseTo(expectedBottom, 4);
+
+        expect(deckZAt(b, x, y))
+          .toBeCloseTo(expectedDeck, 4);
+
+        expect(deckZAt(b, x, y))
+          .toBeGreaterThan(bottomZAt(b, x, y));
+      }
+
+      expect(bottomZAt(b, x, 0))
+        .toBeCloseTo(bottomZAt(b, x, yIn), 4);
+
+      expect(deckZAt(b, x, 0))
+        .toBeCloseTo(deckZAt(b, x, yIn), 4);
+    }
   });
 });
 
 describe('outlineInsetPointAt', () => {
-  it('box board: inset by d is exactly (x, halfWidth − d)', () => {
+  it('box board: inset by d is exactly (x, halfWidth גˆ’ d)', () => {
     const b = boxBoard({ length: 100, halfWidth: 20 });
     for (const x of [10, 50, 90]) {
       const p = outlineInsetPointAt(b, x, 3);
@@ -111,7 +142,7 @@ describe('outlineInsetPointAt', () => {
 });
 
 describe('outlineInsetHalfWidthAt', () => {
-  it('box board: constant halfWidth − d at every station', () => {
+  it('box board: constant halfWidth גˆ’ d at every station', () => {
     const b = boxBoard({ length: 100, halfWidth: 20 });
     for (const x of [15, 50, 85]) {
       expect(outlineInsetHalfWidthAt(b, x, 3)).toBeCloseTo(17, 4);
@@ -121,7 +152,7 @@ describe('outlineInsetHalfWidthAt', () => {
   it('curvy outline: at max width the offset curve is d inside the outline', () => {
     const b = curvyBoard();
     // Max width is at x=50 where the outline tangent is longitudinal, so the
-    // normal is purely lateral: offset half-width = outline − d exactly.
+    // normal is purely lateral: offset half-width = outline גˆ’ d exactly.
     expect(outlineInsetHalfWidthAt(b, 50, 2)).toBeCloseTo(valueAt(b.outline, 50) - 2, 3);
   });
 
@@ -132,3 +163,4 @@ describe('outlineInsetHalfWidthAt', () => {
     }
   });
 });
+

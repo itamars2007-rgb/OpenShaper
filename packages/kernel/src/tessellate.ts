@@ -503,10 +503,10 @@ const tessellateCutout = (
     }
   }
   if (firstIdx !== -1 && lastIdx !== firstIdx) {
-    capRow(rightRows[firstIdx]!, true);
-    capRow(rightRows[lastIdx]!, false);
-    capRow(leftRows[firstIdx]!, false);
-    capRow(leftRows[lastIdx]!, true);
+    capRow(rightRows[firstIdx]!, false);
+    capRow(rightRows[lastIdx]!, true);
+    capRow(leftRows[firstIdx]!, true);
+    capRow(leftRows[lastIdx]!, false);
   }
 
   return finalizeMesh(positions, indices);
@@ -554,4 +554,5 @@ const orientOutward = (
     indices[t + 2] = swap;
   }
 };
+
 

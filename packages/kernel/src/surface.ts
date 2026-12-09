@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+﻿// SPDX-License-Identifier: GPL-3.0-or-later
 import { normalAngle, valueAt, valueAtReverse } from './bezier-spline';
 import { getLength, getRockerAtPos, widthBoundsAt, type BezierBoard } from './board';
 import { loftCrossSection } from './loft';
@@ -13,7 +13,7 @@ import { vec2, type Vec2 } from './vec2';
  * curve, where this used to blend the two stations' control points and could land
  * millimetres off the surface the 3D view and the STL show. That mattered here because
  * these two functions are what `rail-band.ts` measures a wooden board's rail strips
- * with — a cut part, not a picture. The section runs in (lateral, height) with the
+ * with ג€” a cut part, not a picture. The section runs in (lateral, height) with the
  * bottom branch read by `valueAt` and the deck branch by `valueAtReverse`, plus the
  * bottom rocker. On a concave-tail
  * (swallow / fish) board the section is laterally remapped into the foam band
@@ -21,7 +21,7 @@ import { vec2, type Vec2 } from './vec2';
  * too. `y` is clamped into the local band; out-of-length stations return NaN.
  *
  * NOTE: `outlineInsetPointAt` / `outlineInsetHalfWidthAt` read the single-valued
- * outer rail via `valueAt(outline, x)` — on a cutout board they are only meaningful
+ * outer rail via `valueAt(outline, x)` ג€” on a cutout board they are only meaningful
  * forward of the notch (callers clamp their domain there).
  */
 
@@ -30,11 +30,8 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 const sectionLateral = (b: BezierBoard, x: number, y: number): number | null => {
   const { yIn, yOut } = widthBoundsAt(b, x);
   if (yOut <= 1e-6) return 0;
-  // Inverse of the tessellate cutout remap `mapped = yIn + p.x·scale`; identity
-  // (scale = 1, yIn = 0) on a normal board.
-  const scale = (yOut - yIn) / yOut;
-  if (scale <= 1e-9) return null;
-  return clamp((y - yIn) / scale, 0, yOut);
+  if (yOut - yIn <= 1e-9) return null;
+  return clamp(y, yIn, yOut);
 };
 
 const surfaceZAt = (b: BezierBoard, x: number, y: number, side: 'deck' | 'bottom'): number => {
@@ -60,7 +57,7 @@ export const bottomZAt = (b: BezierBoard, x: number, y: number): number =>
 /**
  * Plan-view point at perpendicular distance `dist` INSIDE the outline, taken at the
  * outline point of station `x` (the legacy `getOutline` inset:
- * `(x − d·sin a, y − d·cos a)` with a = outline normal angle). This is the exact
+ * `(x גˆ’ dֲ·sin a, y גˆ’ dֲ·cos a)` with a = outline normal angle). This is the exact
  * parallel (offset) curve wherever `dist` is below the outline's curvature radius.
  */
 export const outlineInsetPointAt = (b: BezierBoard, x: number, dist: number): Vec2 => {
@@ -71,7 +68,7 @@ export const outlineInsetPointAt = (b: BezierBoard, x: number, dist: number): Ve
 
 /**
  * Half-width of the offset (inset) outline curve AT plan station `stationX`: solves
- * for the outline parameter whose inset point lands on `x = stationX` (bisection —
+ * for the outline parameter whose inset point lands on `x = stationX` (bisection ג€”
  * the robust replacement for the legacy `dist / sin(outlineAngle)`, which blows up
  * where the outline runs parallel to the centreline). Falls back to the direct
  * same-station inset where the solve has no bracket (blunt tips).
@@ -104,3 +101,4 @@ export const outlineInsetHalfWidthAt = (b: BezierBoard, stationX: number, dist: 
   }
   return outlineInsetPointAt(b, (lo + hi) / 2, dist).y;
 };
+
