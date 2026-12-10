@@ -206,7 +206,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: 'get_curve',
-      description: 'Read a Bezier curve including all knots and tangent handles.',
+      description: 'Read a Bezier curve including all knots, tangent handles, continuous/other flags and locks, plus its revision (pass it to replace_curve as expectedRevision) and knot count.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -224,7 +224,15 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: 'replace_curve',
-      description: 'Replace an editable Bezier curve. Read existing geometry first and preserve its native structure. Supports outline, swallow tail, rocker, deck and cross-section shaping. Coordinates and tangent handles are in centimeters. Changes are undoable.',
+      description: 'Replace an editable Bezier curve (outline incl. swallow tail, bottom/rocker, deck, or an interior cross-section). ' +
+        'Units: cm. Read it with get_curve first. Knots that keep a "source" (index in the current curve) inherit every field ' +
+        'you omit: end, handles (a moved end carries its handles), continuous, other and lock; "new" knots need end and both ' +
+        'handles. Omitted sources are removed; sources must stay in order. Without any source (original call shape) knots are ' +
+        'matched by exact end position; if a knot with a lock or other flag is moved or removed that way the call is refused ' +
+        '(MATCH_AMBIGUOUS) until you give sources, or other and lock (null = none). A locked handle may change length, not ' +
+        'direction (LOCK_CONFLICT). Pass expectedRevision from get_curve to refuse stale edits, dryRun to preview. A failed ' +
+        'edit leaves board and history unchanged; a successful one is one undo step. The result keeps the board summary and ' +
+        'adds an "edit" report (matches, removed, preserved locks/flags, junction adjustments, other curves that followed).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -245,43 +253,38 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                 maxItems: 100,
                 items: {
                   type: 'object',
+                  additionalProperties: false,
                   properties: {
-                    end: {
-                      type: 'object',
-                      properties: {
-                        x: { type: 'number' },
-                        y: { type: 'number' }
-                      },
-                      required: ['x', 'y']
-                    },
-                    tangentToPrev: {
-                      type: 'object',
-                      properties: {
-                        x: { type: 'number' },
-                        y: { type: 'number' }
-                      },
-                      required: ['x', 'y']
-                    },
-                    tangentToNext: {
-                      type: 'object',
-                      properties: {
-                        x: { type: 'number' },
-                        y: { type: 'number' }
-                      },
-                      required: ['x', 'y']
-                    },
-                    continuous: { type: 'boolean' }
-                  },
-                  required: [
-                    'end',
-                    'tangentToPrev',
-                    'tangentToNext',
-                    'continuous'
-                  ]
+                    source: { anyOf: [{ type: 'integer', minimum: 0 }, { const: 'new' }] },
+                    end: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                    tangentToPrev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                    tangentToNext: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                    continuous: { type: 'boolean' },
+                    other: { type: 'boolean' },
+                    lock: {
+                      anyOf: [
+                        { type: 'null' },
+                        {
+                          type: 'object',
+                          additionalProperties: false,
+                          properties: {
+                            prev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                            next: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] }
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
             required: ['knots']
+          },
+          expectedRevision: { type: 'string' },
+          dryRun: { type: 'boolean' },
+          allowInvalidResult: {
+            type: 'boolean',
+            description: 'Accept a result that fails board checks (e.g. deck below bottom) as warnings; only for intermediate steps of a multi-curve rebuild.'
           }
         },
         required: ['target', 'spline']

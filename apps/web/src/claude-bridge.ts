@@ -3,12 +3,13 @@ import {
   FIN_SETUPS, FIN_SYSTEMS, FIN_PROFILES_LIST,
   type FinSpec, type FinSetup, type FinSystem
 } from '@openshaper/kernel';
-import { getTargetSpline, type SplineTarget } from '@openshaper/store';
-import { RAIL_PRESETS, splineFromKnots, type Spline } from '@openshaper/kernel';
+import { type SplineTarget } from '@openshaper/store';
+import { RAIL_PRESETS } from '@openshaper/kernel';
 
 import { boardStore } from './store';
 import { documentState, loadDocument, markSaved, serializeForSave } from './claude-files';
 import { computeBoardMetrics } from './board-metrics';
+import { applyCurveReplacement, describeCurve, type ReplaceCurveRequest } from './curve-edit';
 import {
   getLength,
   getMaxWidth,
@@ -24,42 +25,29 @@ export const claudeBridge = {
     return b;
   },
 
-  replaceCurve(target: SplineTarget, spline: Spline) {
-    const b = boardStore.getState().board;
-    if (!b) throw new Error('No board loaded');
-
-    if (!['outline', 'deck', 'bottom', 'crossSection'].includes(target.kind))
-      throw new Error('Invalid curve target');
-
-    if (target.kind === 'crossSection' &&
-        (!Number.isInteger(target.index) ||
-         target.index <= 0 ||
-         target.index >= b.crossSections.length - 1))
-      throw new Error('Invalid section index');
-
-    if (!Array.isArray(spline.knots) ||
-        spline.knots.length < 2 ||
-        spline.knots.length > 100)
-      throw new Error('Invalid spline');
-
-    for (const k of spline.knots) {
-      for (const p of [k.end, k.tangentToPrev, k.tangentToNext]) {
-        if (!p || !Number.isFinite(p.x) ||
-            !Number.isFinite(p.y) ||
-            Math.abs(p.x) > 1000 ||
-            Math.abs(p.y) > 1000)
-          throw new Error('Invalid control point');
-      }
-    }
-
-    boardStore.getState().replaceSpline(target, splineFromKnots(spline.knots));
-    return this.getBoard();
+  /**
+   * Replace one curve (stage D): keeps locks, flags and handles the caller did not
+   * change, refuses ambiguous knot matching, one undo step, exact rollback on failure.
+   * The board summary stays at the top level as before; the edit report is added.
+   */
+  replaceCurve(
+    target: SplineTarget,
+    spline: unknown,
+    options: Pick<ReplaceCurveRequest, 'expectedRevision' | 'dryRun' | 'allowInvalidResult'> = {},
+  ) {
+    const edit = applyCurveReplacement(boardStore, {
+      target,
+      spline: spline as ReplaceCurveRequest['spline'],
+      ...options,
+    });
+    return { ...this.getBoard(), edit };
   },
 
+  /** The curve as before, plus its revision (for expectedRevision) and knot count. */
   getCurve(target: SplineTarget) {
     const b = boardStore.getState().board;
     if (!b) throw new Error('No board loaded');
-    return getTargetSpline(b, target);
+    return describeCurve(b, target);
   },
 
   getRailPresets() {
@@ -178,7 +166,12 @@ async function pollClaude() {
         case 'replace_curve':
           result = claudeBridge.replaceCurve(
             command.args.target,
-            command.args.spline
+            command.args.spline,
+            {
+              expectedRevision: command.args.expectedRevision,
+              dryRun: command.args.dryRun,
+              allowInvalidResult: command.args.allowInvalidResult,
+            }
           );
           break;
 

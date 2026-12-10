@@ -101,3 +101,26 @@ test('get_board_metrics is read-only, takes no arguments, and fails cleanly with
   const r = await client.callTool({ name: 'get_board_metrics', arguments: {} });
   assert.ok(r.isError);
 });
+
+test('replace_curve: the original call shape is still valid, and the new fields are declared', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'replace_curve');
+  assert.deepEqual(def.inputSchema.required, ['target', 'spline']);
+  const item = def.inputSchema.properties.spline.properties.knots.items;
+  // Nothing per knot is required any more: the original four fields are optional, not removed.
+  assert.equal(item.required, undefined);
+  for (const f of ['end', 'tangentToPrev', 'tangentToNext', 'continuous', 'source', 'other', 'lock'])
+    assert.ok(item.properties[f], `knot field ${f}`);
+  for (const f of ['expectedRevision', 'dryRun', 'allowInvalidResult']) assert.ok(def.inputSchema.properties[f], f);
+  assert.doesNotMatch(JSON.stringify(def.inputSchema), /\$ref|\$defs/);
+  const get = tools.find((t) => t.name === 'get_curve');
+  assert.match(get.description, /revision/);
+});
+
+test('replace_curve fails cleanly without the app', async () => {
+  const r = await client.callTool({
+    name: 'replace_curve',
+    arguments: { target: { kind: 'deck' }, spline: { knots: [{ source: 0 }, { source: 1 }] } },
+  });
+  assert.ok(r.isError);
+});
