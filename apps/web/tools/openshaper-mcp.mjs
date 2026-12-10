@@ -4,6 +4,18 @@ import {
   ListToolsRequestSchema,
   CallToolRequestSchema
 } from '@modelcontextprotocol/sdk/types.js';
+import {
+  FILE_TOOL_DEFINITIONS,
+  FILE_TOOL_NAMES,
+  boardFilesFromEnv,
+  formatFileToolError,
+  handleFileTool
+} from './file-tools.mjs';
+
+// File tools run here in Node (no browser round trip). The store is created on
+// first use so a missing library folder never prevents the server from starting.
+let boardFiles;
+const getBoardFiles = () => (boardFiles ??= boardFilesFromEnv());
 async function sendCommand(action, args = {}) {
   const response = await fetch(
     'http://127.0.0.1:47831/command',
@@ -322,13 +334,32 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         type: 'object',
         properties: {}
       }
-    }
+    },
+    ...FILE_TOOL_DEFINITIONS
   ]
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const { name, arguments: args = {} } = request.params;
+
+    if (FILE_TOOL_NAMES.includes(name)) {
+      try {
+        const result = await handleFileTool(name, args, getBoardFiles());
+        return {
+          content: [
+            { type: 'text', text: JSON.stringify(result, null, 2) }
+          ]
+        };
+      } catch (error) {
+        return {
+          isError: true,
+          content: [
+            { type: 'text', text: formatFileToolError(error) }
+          ]
+        };
+      }
+    }
 
     if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume'].includes(name)) {
       throw new Error('Unknown tool');
