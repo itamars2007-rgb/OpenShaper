@@ -56,8 +56,10 @@ import {
   sourceExtension,
   type BoardMeta,
   type ExportFormat,
+  type OpenedBoard,
   toBoardMeta,
 } from './file-io';
+import { registerClaudeFileHost } from './claude-files';
 import { captureError, track } from './analytics';
 import {
   installSessionSummary,
@@ -859,25 +861,36 @@ function AppShell() {
     setImportNotice(info.length > 0 ? info : null);
   };
 
+  /**
+   * Commit a board opened from a file: the one path File > Open and the Claude
+   * bridge's load_board share (store, metadata, recent list).
+   */
+  const commitOpenedBoard = (opened: OpenedBoard, fileName: string) => {
+    const { board, meta, refPoints: fileRefs } = opened;
+    boardStore.getState().load(board, fileRefs);
+    metaRef.current = meta; // readers before the next render see the new metadata
+    setMeta(meta);
+    // Record in the recent list. Use the file's base name (strip extension) as
+    // the display name; re-serialise to canonical .board.json so the snapshot
+    // is always in the native format regardless of the source format (.brd etc.)
+    const baseName = fileName.replace(/\.(board\.json|json|brd|s3dx|s3d|srf)$/i, '');
+    const metadata =
+      meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
+    recordRecentBoard(baseName, writeBoardJson(board, metadata, fileRefs));
+    setRecentBoards(getRecentBoards());
+  };
+  const commitOpenedBoardRef = useRef(commitOpenedBoard);
+  commitOpenedBoardRef.current = commitOpenedBoard;
+
   const fileInput = useRef<HTMLInputElement>(null);
   const onOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ''; // allow re-opening the same file
     if (!file) return;
     try {
-      const { board, meta, refPoints: fileRefs, warnings } = await openBoardFile(file);
-      const commit = () => {
-        boardStore.getState().load(board, fileRefs);
-        setMeta(meta);
-        // Record in the recent list. Use the file's base name (strip extension) as
-        // the display name; re-serialise to canonical .board.json so the snapshot
-        // is always in the native format regardless of the source format (.brd etc.)
-        const baseName = file.name.replace(/\.(board\.json|json|brd|s3dx|s3d|srf)$/i, '');
-        const metadata =
-          meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
-        recordRecentBoard(baseName, writeBoardJson(board, metadata, fileRefs));
-        setRecentBoards(getRecentBoards());
-      };
+      const opened = await openBoardFile(file);
+      const { warnings } = opened;
+      const commit = () => commitOpenedBoard(opened, file.name);
       // Import is the on-ramp from legacy BoardCAD and was previously
       // unmeasured in both directions. Counts only: `ImportWarning` carries a
       // free-text `message` with line numbers and positions interpolated in,
@@ -974,6 +987,19 @@ function AppShell() {
       window.removeEventListener('claude-create-board', handler);
     };
   });
+
+  // Claude bridge save/load (dev only): lend the bridge the same commit File > Open
+  // uses, and read access to the document. Refs keep the registration stable.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    return registerClaudeFileHost({
+      isReady: () => hydrated.current,
+      getBoard: () => boardStore.getState().board,
+      getRefPoints: () => boardStore.getState().refPoints,
+      getMeta: () => metaRef.current,
+      commitOpened: (opened, fileName) => commitOpenedBoardRef.current(opened, fileName),
+    });
+  }, []);
   /** Load a board that was previously recorded in the recent list. */
   const loadFromRecent = (entry: { name: string; boardJson: string }, position: number) => {
     try {

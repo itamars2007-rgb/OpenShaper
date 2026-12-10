@@ -121,14 +121,23 @@ export function toBoardMeta(raw: unknown): BoardMeta {
 }
 
 /**
+ * The native `.board` document for a board, its metadata and reference points:
+ * exactly the text File > Save downloads. Shared with the Claude bridge's
+ * save_board so both write identical bytes.
+ */
+export function boardDocumentJson(board: BezierBoard, meta?: BoardMeta, refPoints?: RefPoints): string {
+  const metadata =
+    meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
+  return writeBoardJson(board, metadata, refPoints);
+}
+
+/**
  * Trigger a download of the board as a native .board.json document, named after the
  * board's model — the same slug every other exporter uses, so repeat saves overwrite
  * `my-fish.board` instead of piling up as `board (1)`, `board (2)`, …
  */
 export function downloadBoard(board: BezierBoard, meta?: BoardMeta, refPoints?: RefPoints): void {
-  const metadata =
-    meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
-  const boardJson = writeBoardJson(board, metadata, refPoints);
+  const boardJson = boardDocumentJson(board, meta, refPoints);
   const stem = slugifyName(meta?.model); // 'board' when the model name is missing
   download(boardJson, `${stem}.board`, 'application/json');
   recordRecentBoard(meta?.model?.trim() || stem, boardJson);

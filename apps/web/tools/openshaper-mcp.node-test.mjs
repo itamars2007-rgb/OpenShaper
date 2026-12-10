@@ -36,7 +36,8 @@ before(async () => {
     new StdioClientTransport({
       command: process.execPath,
       args: [path.join(here, 'openshaper-mcp.mjs')],
-      env: { ...process.env, PS_BASE_DIR: tmp },
+      // Point the bridge at a closed port: this test must never reach a live app.
+      env: { ...process.env, PS_BASE_DIR: tmp, OPENSHAPER_TRANSPORT_URL: 'http://127.0.0.1:9' },
     }),
   );
 });
@@ -51,7 +52,8 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
   const names = tools.map((t) => t.name);
   for (const n of ORIGINAL_TOOLS) assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(ORIGINAL_TOOLS.length, 21);
-  assert.ok(names.includes('list_saved_boards'));
+  for (const n of ['list_saved_boards', 'save_board', 'load_board']) assert.ok(names.includes(n), `missing ${n}`);
+  assert.equal(names.length, 24);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -73,4 +75,20 @@ test('unknown tools are still rejected', async () => {
   const r = await client.callTool({ name: 'delete_everything', arguments: {} });
   assert.ok(r.isError);
   assert.match(r.content[0].text, /Unknown tool/);
+});
+
+test('save_board and load_board fail cleanly when the app is not reachable, writing nothing', async () => {
+  const s = await client.callTool({ name: 'save_board', arguments: { path: 'Projects/new.board' } });
+  assert.ok(s.isError);
+  assert.equal(JSON.parse(s.content[0].text).error, 'NO_RESPONSE');
+  await assert.rejects(fsp.stat(path.join(tmp, 'Projects', 'new.board')), { code: 'ENOENT' });
+  const l = await client.callTool({ name: 'load_board', arguments: { path: 'Projects/a.board' } });
+  assert.ok(l.isError);
+  assert.equal(JSON.parse(l.content[0].text).error, 'NO_RESPONSE');
+});
+
+test('save_board refuses a bad path before contacting the app', async () => {
+  const r = await client.callTool({ name: 'save_board', arguments: { path: 'Knowledge/x.board' } });
+  assert.ok(r.isError);
+  assert.equal(JSON.parse(r.content[0].text).error, 'ROOT_NOT_ALLOWED');
 });

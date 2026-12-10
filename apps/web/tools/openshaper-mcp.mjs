@@ -16,9 +16,12 @@ import {
 // first use so a missing library folder never prevents the server from starting.
 let boardFiles;
 const getBoardFiles = () => (boardFiles ??= boardFilesFromEnv());
+// Overridable for tests, so a test run never reaches the live app.
+const TRANSPORT_URL = process.env.OPENSHAPER_TRANSPORT_URL || 'http://127.0.0.1:47831';
+
 async function sendCommand(action, args = {}) {
   const response = await fetch(
-    'http://127.0.0.1:47831/command',
+    `${TRANSPORT_URL}/command`,
     {
       method: 'POST',
       headers: {
@@ -345,7 +348,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     if (FILE_TOOL_NAMES.includes(name)) {
       try {
-        const result = await handleFileTool(name, args, getBoardFiles());
+        const result = await handleFileTool(name, args, getBoardFiles(), { sendCommand });
         return {
           content: [
             { type: 'text', text: JSON.stringify(result, null, 2) }

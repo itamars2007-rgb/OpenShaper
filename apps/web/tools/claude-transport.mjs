@@ -4,6 +4,13 @@ import { randomUUID } from 'node:crypto';
 const pending = new Map();
 const queue = [];
 
+const TIMEOUT_MS = 15000;
+// The browser must not start a command this close to the timeout: anything it does
+// after the deadline would happen after the caller has been told it failed.
+const DEADLINE_MARGIN_MS = 3000;
+// Large enough for a board document (the file layer caps boards at 5 MB) as JSON.
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
+
 function sendCommand(action, args = {}) {
   return new Promise((resolve, reject) => {
     const id = randomUUID();
@@ -11,10 +18,10 @@ function sendCommand(action, args = {}) {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('OpenShaper did not respond'));
-    }, 15000);
+    }, TIMEOUT_MS);
 
     pending.set(id, { resolve, reject, timer });
-    queue.push({ id, action, args });
+    queue.push({ id, action, args, expiresAt: Date.now() + TIMEOUT_MS - DEADLINE_MARGIN_MS });
   });
 }
 
@@ -42,7 +49,7 @@ const server = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 1048576) {
+        if (body.length > MAX_BODY_BYTES) {
           res.writeHead(413);
           return res.end();
         }
@@ -75,7 +82,7 @@ const server = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) {
         body += chunk;
-        if (body.length > 1048576) {
+        if (body.length > MAX_BODY_BYTES) {
           res.writeHead(413);
           return res.end();
         }
@@ -102,4 +109,5 @@ const server = createServer(async (req, res) => {
   res.end();
 });
 
-server.listen(47831, '127.0.0.1');
+// The port is overridable for tests; the browser bridge always uses 47831.
+server.listen(Number(process.env.OPENSHAPER_TRANSPORT_PORT) || 47831, '127.0.0.1');

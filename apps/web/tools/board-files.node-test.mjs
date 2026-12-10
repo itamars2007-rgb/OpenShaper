@@ -304,8 +304,8 @@ describe('links and junctions', () => {
 });
 
 describe('MCP adapter (file-tools)', () => {
-  test('exposes list_saved_boards', () => {
-    assert.deepEqual([...FILE_TOOL_NAMES], ['list_saved_boards']);
+  test('exposes the file tools', () => {
+    assert.deepEqual([...FILE_TOOL_NAMES], ['list_saved_boards', 'save_board', 'load_board']);
   });
   test('list_saved_boards returns units and files', async () => {
     const r = await handleFileTool('list_saved_boards', { folder: 'Validation' }, files);

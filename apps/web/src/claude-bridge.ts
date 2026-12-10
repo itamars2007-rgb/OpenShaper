@@ -7,6 +7,7 @@ import { getTargetSpline, type SplineTarget } from '@openshaper/store';
 import { RAIL_PRESETS, splineFromKnots, type Spline } from '@openshaper/kernel';
 
 import { boardStore } from './store';
+import { documentState, loadDocument, markSaved, serializeForSave } from './claude-files';
 import {
   getLength,
   getMaxWidth,
@@ -132,6 +133,18 @@ async function pollClaude() {
     const command = await response.json();
     if (!command) return;
 
+    // The transport stamps each command with the time after which its caller has
+    // given up. Never run a command that late: its result would go nowhere and a
+    // mutation (a load above all) would happen behind the caller's back.
+    if (typeof command.expiresAt === 'number' && Date.now() > command.expiresAt) {
+      await fetch(`${transportUrl}/result`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: command.id, error: 'EXPIRED: command arrived after its deadline; nothing ran' }),
+      });
+      return;
+    }
+
     let result;
     let error;
 
@@ -240,6 +253,30 @@ case 'get_rail_presets':
         case 'redo':
           result = claudeBridge.redo();
           break;
+
+        case 'serialize_board':
+          result = serializeForSave();
+          break;
+
+        case 'mark_saved':
+          result = markSaved(command.args?.token);
+          break;
+
+        case 'document_state':
+          result = documentState();
+          break;
+
+        case 'load_board_document': {
+          const loaded = await loadDocument({
+            text: command.args?.text,
+            name: command.args?.name,
+            discardUnsaved: command.args?.discardUnsaved,
+            acceptWarnings: command.args?.acceptWarnings,
+            expiresAt: command.expiresAt,
+          });
+          result = { ...loaded, board: claudeBridge.getBoard() };
+          break;
+        }
 
         default:
           throw new Error('Unknown command');
