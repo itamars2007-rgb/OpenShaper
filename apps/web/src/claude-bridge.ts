@@ -8,6 +8,7 @@ import { RAIL_PRESETS, splineFromKnots, type Spline } from '@openshaper/kernel';
 
 import { boardStore } from './store';
 import { documentState, loadDocument, markSaved, serializeForSave } from './claude-files';
+import { computeBoardMetrics } from './board-metrics';
 import {
   getLength,
   getMaxWidth,
@@ -265,6 +266,13 @@ case 'get_rail_presets':
         case 'document_state':
           result = documentState();
           break;
+
+        case 'get_board_metrics': {
+          const state = boardStore.getState();
+          if (!state.board) throw new Error('No board loaded');
+          result = computeBoardMetrics(state.board, state.refPoints);
+          break;
+        }
 
         case 'load_board_document': {
           const loaded = await loadDocument({

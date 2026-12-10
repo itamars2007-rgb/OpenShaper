@@ -310,6 +310,19 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: { type: 'object', properties: {} }
     },
     {
+      name: 'get_board_metrics',
+      description: 'Read extended metrics of the open board (read-only). Units are in every field name ' +
+        '(Cm, Cm2, L); positions are cm from the tail tip; an imperial block gives exact inches and ' +
+        'shaper display strings. Includes widths, thicknesses, stringer rocker (absolute and above its ' +
+        'lowest point), the lowest point of the whole bottom surface (concave included), volume, ' +
+        'volume coefficient V/(L x max width x max thickness), geometric volume centroid (not the ' +
+        'physical centre of gravity), planform (projected) area, 3D envelope area with a finer-mesh ' +
+        'convergence check, a station profile (T0..N0 per the geometry standard, plus wide point, ' +
+        'max thickness and lowest point; out-of-range and overlapping stations flagged), and ' +
+        'structure counts (sections, knots, locks, other flags, reference points, fins).',
+      inputSchema: { type: 'object', additionalProperties: false, properties: {} }
+    },
+    {
       name: 'get_board',
       description: 'Read the current surfboard dimensions, volume and rocker.',
       inputSchema: {
@@ -364,7 +377,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics'].includes(name)) {
       throw new Error('Unknown tool');
     }
 

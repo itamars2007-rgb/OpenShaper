@@ -52,8 +52,8 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
   const names = tools.map((t) => t.name);
   for (const n of ORIGINAL_TOOLS) assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(ORIGINAL_TOOLS.length, 21);
-  for (const n of ['list_saved_boards', 'save_board', 'load_board']) assert.ok(names.includes(n), `missing ${n}`);
-  assert.equal(names.length, 24);
+  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics']) assert.ok(names.includes(n), `missing ${n}`);
+  assert.equal(names.length, 25);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -91,4 +91,13 @@ test('save_board refuses a bad path before contacting the app', async () => {
   const r = await client.callTool({ name: 'save_board', arguments: { path: 'Knowledge/x.board' } });
   assert.ok(r.isError);
   assert.equal(JSON.parse(r.content[0].text).error, 'ROOT_NOT_ALLOWED');
+});
+
+test('get_board_metrics is read-only, takes no arguments, and fails cleanly without the app', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'get_board_metrics');
+  assert.deepEqual(def.inputSchema.properties, {});
+  assert.equal(def.inputSchema.additionalProperties, false);
+  const r = await client.callTool({ name: 'get_board_metrics', arguments: {} });
+  assert.ok(r.isError);
 });
