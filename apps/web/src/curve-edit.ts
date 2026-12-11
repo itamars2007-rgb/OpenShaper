@@ -33,7 +33,12 @@ import {
   type Spline,
   type Vec2,
 } from '@openshaper/kernel';
-import { getTargetSpline, type BoardState, type SplineTarget } from '@openshaper/store';
+import {
+  createBoardStore,
+  getTargetSpline,
+  type BoardState,
+  type SplineTarget,
+} from '@openshaper/store';
 import type { StoreApi } from 'zustand/vanilla';
 
 /** Two end points closer than this are the same knot (cm). */
@@ -442,10 +447,30 @@ export interface ReplaceCurveReport {
   readonly adjustedByJunctions: { knot: number; field: string; requested: Vec2; applied: Vec2 }[];
   /** Other curves the edit changed (cross-sections follow the outline/rocker/deck). */
   readonly alsoChanged: string[];
+  /** Stations that moved: the end sections follow a change of length. */
+  readonly sectionPositionsChanged: { index: number; before: number; after: number }[];
   readonly revisionBefore: string;
   readonly revisionAfter: string;
   readonly undo: { readonly label: string | null; readonly available: boolean };
   readonly warnings: string[];
+}
+
+/**
+ * A private store holding the same document and settings as `state`, for a dry run.
+ * Set directly (not through `load`), so the board is the very object the app holds and
+ * no load-time normalisation runs.
+ */
+function isolatedStore(state: BoardState): StoreApi<BoardState> {
+  const work = createBoardStore();
+  work.setState({
+    board: state.board,
+    refPoints: state.refPoints,
+    adjustThickness: state.adjustThickness,
+    past: [],
+    future: [],
+    editing: false,
+  });
+  return work;
 }
 
 /**
@@ -500,12 +525,16 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
       changed: false,
       adjustedByJunctions: [],
       alsoChanged: [],
+      sectionPositionsChanged: [],
       revisionAfter: revisionBefore,
       undo: { label: null, available: state.past.length > 0 },
       warnings: plan.warnings,
     };
   }
 
+  // A dry run works on an isolated copy of the document: the app's store is never
+  // touched, so the UI does not render an intermediate state and no subscriber fires.
+  const work = req.dryRun ? isolatedStore(state) : store;
   const snapshot = {
     board: state.board,
     past: state.past,
@@ -515,13 +544,25 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
     selectedFin: state.selectedFin,
     selectedRef: state.selectedRef,
     editing: state.editing,
+    rejectedEdit: state.rejectedEdit,
   };
-  const restore = () => store.setState(snapshot);
+  const restore = () => {
+    if (work === store) store.setState(snapshot);
+  };
 
   try {
-    store.getState().replaceSpline(target, splineFromKnots(plan.knots));
-    const after = store.getState().board!;
-    if (after === board) throw new CurveEditError('NOT_APPLIED', 'the app did not apply the edit');
+    work.getState().replaceSpline(target, splineFromKnots(plan.knots));
+    const after = work.getState().board!;
+    if (after === board) {
+      const rejected = work.getState().rejectedEdit;
+      if (rejected?.reason === 'section-out-of-range')
+        throw new CurveEditError(
+          'SECTION_OUT_OF_RANGE',
+          'the edit would leave interior cross-sections outside the board; move or delete them first',
+          rejected.sections,
+        );
+      throw new CurveEditError('NOT_APPLIED', 'the app did not apply the edit');
+    }
     const applied = getTargetSpline(after, target);
     if (applied.knots.length !== plan.knots.length)
       throw new CurveEditError('JUNCTION_REJECTED', 'the board junction rules changed the number of knots');
@@ -560,6 +601,12 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
       .filter(({ name, s }) => name !== base.target && !knotsEqual(s.knots, beforeAll.find((b) => b.name === name)?.s.knots ?? []))
       .map(({ name }) => name);
     if (after.crossSections.length !== board.crossSections.length) alsoChanged.push('crossSection count');
+    const sectionPositionsChanged =
+      after.crossSections.length === board.crossSections.length
+        ? after.crossSections
+            .map((c, index) => ({ index, before: board.crossSections[index]!.position, after: c.position }))
+            .filter((c) => c.before !== c.after)
+        : [];
 
     const now = store.getState();
     const report: ReplaceCurveReport = {
@@ -567,13 +614,13 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
       changed: true,
       adjustedByJunctions,
       alsoChanged,
+      sectionPositionsChanged,
       revisionAfter: curveRevision(applied),
       undo: req.dryRun
         ? { label: null, available: snapshot.past.length > 0 }
         : { label: now.past[now.past.length - 1]?.label ?? null, available: now.canUndo() },
       warnings: resultWarnings,
     };
-    if (req.dryRun) restore();
     return report;
   } catch (e) {
     restore();

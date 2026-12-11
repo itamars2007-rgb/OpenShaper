@@ -28,6 +28,7 @@ import {
   propagateCrossSectionToCurves,
   removeCrossSection,
   scaleBoard,
+  sectionsOutOfRange,
   setFinFromPlanPoint,
   setFinSetup,
   setFinSymmetrical,
@@ -63,6 +64,14 @@ export interface HistoryEntry {
   label: string;
 }
 
+/** Why the store refused an edit (see {@link BoardState.rejectedEdit}). */
+export interface RejectedEdit {
+  label: string;
+  reason: 'section-out-of-range';
+  /** The interior sections the edit would have left outside (0, length). */
+  sections: { index: number; position: number; length: number }[];
+}
+
 export interface BoardState {
   board: BezierBoard | null;
   past: HistoryEntry[];
@@ -86,6 +95,13 @@ export interface BoardState {
   refPoints: RefPoints;
   /** Id of the selected reference point, or null. Exclusive with `selection`/`selectedFin`. */
   selectedRef: string | null;
+  /**
+   * The last edit the store refused, or null. An edit is refused when it would leave an
+   * interior cross-section outside the board (shortening the outline past it). A drag may
+   * pass through that state; it is refused when the drag ends, and the board goes back
+   * to where the drag started. Cleared by the next accepted edit or a load.
+   */
+  rejectedEdit: RejectedEdit | null;
 
   /** Replace the document. Reference points travel with the board's file. */
   load: (board: BezierBoard, refPoints?: RefPoints) => void;
@@ -253,15 +269,35 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       }
     };
 
+    /**
+     * Sections an edit would newly leave outside the board: none when the board before
+     * already had some (an imported board stays editable), so only creating the state
+     * is refused.
+     */
+    const newlyOutOfRange = (before: BezierBoard | null, after: BezierBoard) => {
+      const out = sectionsOutOfRange(after);
+      if (out.length === 0 || (before && sectionsOutOfRange(before).length > 0)) return [];
+      return out;
+    };
+
     /** Apply an edited board (reference points unchanged). */
     const commit = (next: BezierBoard, label: string) => {
-      const { adjustThickness, refPoints } = get();
+      const { adjustThickness, refPoints, board, editing } = get();
       // Slave the stored cross-sections to the rocker/deck (thickness) and outline
       // (width) at their stations, so editing a global curve resizes the sections in
       // that area (legacy adjustCrosssectionsToThicknessAndWidth on every change). When
       // `adjustThickness` is off (legacy JC-4-y), the sections keep their own profile.
       const settled = adjustThickness ? adjustCrossSectionsToThicknessAndWidth(next) : next;
+      // A drag may pass through an invalid state; it is checked when the drag ends.
+      if (!editing) {
+        const out = newlyOutOfRange(board, settled);
+        if (out.length > 0) {
+          set({ rejectedEdit: { label, reason: 'section-out-of-range', sections: out } });
+          return;
+        }
+      }
       record(settled, refPoints, label);
+      if (get().rejectedEdit !== null) set({ rejectedEdit: null });
     };
 
     /** Apply edited reference points (board unchanged); no step when nothing changed. */
@@ -298,6 +334,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       selectedFin: null,
       refPoints: [],
       selectedRef: null,
+      rejectedEdit: null,
 
       load: (board, refPoints = []) => {
         const pinned = enforceJunctions(board);
@@ -310,6 +347,7 @@ export const createBoardStore = (): StoreApi<BoardState> =>
           selection: null,
           selectedFin: null,
           selectedRef: null,
+          rejectedEdit: null,
         });
       },
       setAdjustThickness: (v) => set({ adjustThickness: v }),
@@ -357,7 +395,28 @@ export const createBoardStore = (): StoreApi<BoardState> =>
           future: [],
         });
       },
-      endEdit: () => set({ editing: false }),
+      endEdit: () => {
+        const state = get();
+        const { editing, board, past } = state;
+        const start = past[past.length - 1];
+        // A drag that ends with an interior section outside the board is refused: the
+        // board goes back to where the drag started and the drag's undo step is dropped.
+        if (editing && board && start) {
+          const out = newlyOutOfRange(start.board, board);
+          if (out.length > 0) {
+            set({
+              ...selectionAfterHistory(board, start.board, start.refPoints, state),
+              board: start.board,
+              refPoints: start.refPoints,
+              past: past.slice(0, -1),
+              editing: false,
+              rejectedEdit: { label: start.label, reason: 'section-out-of-range', sections: out },
+            });
+            return;
+          }
+        }
+        set({ editing: false });
+      },
 
       moveControlPoint: (target, index, end) =>
         editSpline(target, 'Move control point', (s) =>

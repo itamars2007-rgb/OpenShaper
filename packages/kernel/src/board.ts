@@ -160,7 +160,15 @@ export const getMaxWidth = (b: BezierBoard): number => maxYAll(b.outline) * 2;
 export const getMaxWidthPos = (b: BezierBoard): number => xForMaxY(b.outline);
 export const getCenterWidth = (b: BezierBoard): number => getWidthAtPos(b, getLength(b) / 2);
 export const getThickness = (b: BezierBoard): number => getThicknessAtPos(b, getLength(b) / 2);
-export const getMaxRocker = (b: BezierBoard): number => splineMaxY(b.bottom);
+/**
+ * Highest point of the stringer rocker, over every segment of the bottom curve
+ * (normally the nose tip). Legacy BoardCAD scanned all segments but the last, so it
+ * missed the nose and reported the tail rocker instead (3.5 cm for a fish whose nose
+ * rocker is 9.6 cm); see {@link getLegacyMaxRocker} and docs/specs/divergences.md.
+ */
+export const getMaxRocker = (b: BezierBoard): number => maxYAll(b.bottom);
+/** The legacy BoardCAD value (every bottom segment but the last), kept for golden parity. */
+export const getLegacyMaxRocker = (b: BezierBoard): number => splineMaxY(b.bottom);
 export const getLengthOverCurve = (b: BezierBoard): number => splineLength(b.bottom);
 
 const everyMillimeter = (b: BezierBoard, pick: (pos: number, cur: number) => void): void => {

@@ -3,6 +3,7 @@ export {
   createBoardStore,
   type BoardState,
   type HistoryEntry,
+  type RejectedEdit,
   type Selection,
 } from './board-store';
 export {
@@ -30,6 +31,7 @@ export {
   removeCrossSection,
   sameTarget,
   scaleBoard,
+  sectionsOutOfRange,
   setKnotContinuous,
   setKnotLock,
   setKnotTangentLength,

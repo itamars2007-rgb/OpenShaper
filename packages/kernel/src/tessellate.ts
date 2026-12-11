@@ -8,6 +8,7 @@ import {
   loftSection,
   ringFractions,
   ringHalf,
+  type LoftedSection,
   type Vert3,
 } from './loft';
 import { CUTOUT_EPS, cachedOutlineSegments, hasTailCutout, yInOut } from './outline-cutout';
@@ -129,11 +130,7 @@ export const tessellateBoard = (board: BezierBoard, opts: TessellateOptions = {}
   // only ever returns a real station, and the clamps collapse the pair at either tip. The
   // inset that used to be applied unconditionally guarded `getInterpolatedCrossSection`,
   // which the mesh has not gone through since the loft became point-blended.)
-  const eps = Math.min(0.5, length * 1e-3);
-  const pointed0 = getWidthAtPos(board, 0) < MIN_DIM;
-  const pointed1 = getWidthAtPos(board, length) < MIN_DIM;
-  const x0 = pointed0 ? eps : 0;
-  const x1 = pointed1 ? length - eps : length;
+  const { x0, x1, pointed0, pointed1 } = meshStationRange(board, length);
 
   const positions: number[] = [];
   const indices: number[] = [];
@@ -283,6 +280,104 @@ const finalizeMesh = (positions: number[], indices: number[]): BoardMesh => {
 };
 
 /**
+ * The x range the mesh samples stations over. A concave-tail board is inset by `eps` at
+ * both ends; otherwise an end is inset only when it is pointed (unfloored width <
+ * MIN_DIM), and a blunt end puts its station on the tip itself. Exported so that
+ * measurements (lowest point, validation) look at exactly the stations the mesh and the
+ * STL use.
+ */
+export const meshStationRange = (
+  board: BezierBoard,
+  length: number = getLength(board),
+): { x0: number; x1: number; pointed0: boolean; pointed1: boolean; cutout: boolean } => {
+  const eps = Math.min(0.5, length * 1e-3);
+  if (hasTailCutout(board.outline)) {
+    return { x0: eps, x1: length - eps, pointed0: true, pointed1: true, cutout: true };
+  }
+  const pointed0 = getWidthAtPos(board, 0) < MIN_DIM;
+  const pointed1 = getWidthAtPos(board, length) < MIN_DIM;
+  return {
+    x0: pointed0 ? eps : 0,
+    x1: pointed1 ? length - eps : length,
+    pointed0,
+    pointed1,
+    cutout: false,
+  };
+};
+
+/**
+ * The (y_in, y_out) the concave-tail mesh uses at station `x`: below CUTOUT_EPS the
+ * notch counts as closed (y_in = 0), and a tip narrower than CUTOUT_EPS collapses to a
+ * zero-width sliver.
+ */
+export const cutoutStationBounds = (
+  segments: ReturnType<typeof cachedOutlineSegments>,
+  x: number,
+): { yIn: number; yOut: number } => {
+  let { yIn, yOut } = yInOut(segments, x);
+  if (yIn < CUTOUT_EPS) yIn = 0;
+  if (yOut < yIn + CUTOUT_EPS) yOut = yIn; // collapsed tip -> zero-width sliver
+  return { yIn, yOut };
+};
+
+/**
+ * The part of a lofted section that the concave-tail mesh keeps at a station whose notch
+ * reaches `yIn`: the arc-fraction range [start, end] where the profile lies outside the
+ * notch (lateral x >= min(yIn, the profile's widest x)). The profile inside the notch is
+ * cut away; the board has no surface there. With `yIn` = 0 the whole profile is kept.
+ */
+export const notchClipRange = (
+  section: LoftedSection,
+  yIn: number,
+): { start: number; end: number } => {
+  let start = 0;
+  let end = 1;
+
+  if (yIn > 0) {
+    let peak = 0;
+    let maxWidth = -Infinity;
+
+    for (let k = 0; k <= 256; k++) {
+      const f = k / 256;
+      const p = loftPoint(section, f);
+      if (p.x > maxWidth) {
+        maxWidth = p.x;
+        peak = f;
+      }
+    }
+
+    const cut = Math.min(yIn, maxWidth);
+
+    let lo = 0;
+    let hi = peak;
+
+    for (let k = 0; k < 40; k++) {
+      const mid = (lo + hi) / 2;
+      if (loftPoint(section, mid).x < cut)
+        lo = mid;
+      else
+        hi = mid;
+    }
+
+    start = (lo + hi) / 2;
+
+    lo = peak;
+    hi = 1;
+
+    for (let k = 0; k < 40; k++) {
+      const mid = (lo + hi) / 2;
+      if (loftPoint(section, mid).x > cut)
+        lo = mid;
+      else
+        hi = mid;
+    }
+
+    end = (lo + hi) / 2;
+  }
+  return { start, end };
+};
+
+/**
  * Loft a board whose outline has a concave tail notch (swallow / fish).
  *
  * Each station maps to inner/outer half-widths (y_in, y_out): the section profile's
@@ -303,9 +398,7 @@ const tessellateCutout = (
   ringSteps: number,
 ): BoardMesh => {
   const segments = cachedOutlineSegments(board.outline);
-  const eps = Math.min(0.5, length * 1e-3);
-  const x0 = eps;
-  const x1 = length - eps;
+  const { x0, x1 } = meshStationRange(board, length);
   const half = ringHalf(ringSteps);
   const fs = ringFractions(board, half);
 
@@ -367,55 +460,9 @@ const tessellateCutout = (
       leftRows.push(null);
       continue;
     }
-    let { yIn, yOut } = yInOut(segments, x);
-    if (yIn < CUTOUT_EPS) yIn = 0;
-    if (yOut < yIn + CUTOUT_EPS) yOut = yIn; // collapsed tip ג†’ zero-width sliver
+    const { yIn } = cutoutStationBounds(segments, x);
     yIns.push(yIn);
-
-    let start = 0;
-    let end = 1;
-
-    if (yIn > 0) {
-      let peak = 0;
-      let maxWidth = -Infinity;
-
-      for (let k = 0; k <= 256; k++) {
-        const f = k / 256;
-        const p = loftPoint(section, f);
-        if (p.x > maxWidth) {
-          maxWidth = p.x;
-          peak = f;
-        }
-      }
-
-      const cut = Math.min(yIn, maxWidth);
-
-      let lo = 0;
-      let hi = peak;
-
-      for (let k = 0; k < 40; k++) {
-        const mid = (lo + hi) / 2;
-        if (loftPoint(section, mid).x < cut)
-          lo = mid;
-        else
-          hi = mid;
-      }
-
-      start = (lo + hi) / 2;
-
-      lo = peak;
-      hi = 1;
-
-      for (let k = 0; k < 40; k++) {
-        const mid = (lo + hi) / 2;
-        if (loftPoint(section, mid).x > cut)
-          lo = mid;
-        else
-          hi = mid;
-      }
-
-      end = (lo + hi) / 2;
-    }
+    const { start, end } = notchClipRange(section, yIn);
     const right: number[] = [];
     const left: number[] = [];
     let ok = true;

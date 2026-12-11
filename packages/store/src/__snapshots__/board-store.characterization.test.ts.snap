@@ -34,7 +34,7 @@ exports[`characterization: store actions on the reference shortboard > add then 
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27769.42,
@@ -86,7 +86,7 @@ exports[`characterization: store actions on the reference shortboard > add, move
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27369.656,
@@ -136,7 +136,7 @@ exports[`characterization: store actions on the reference shortboard > drag a ro
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.963362,
     "volume": 27779.628,
@@ -186,7 +186,7 @@ exports[`characterization: store actions on the reference shortboard > edit with
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 28566.943,
@@ -289,7 +289,7 @@ exports[`characterization: store actions on the reference shortboard > fin edits
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27369.656,
@@ -344,7 +344,7 @@ exports[`characterization: store actions on the reference shortboard > knot tool
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 31582.57,
@@ -392,7 +392,7 @@ exports[`characterization: store actions on the reference shortboard > load only
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27369.656,
@@ -442,7 +442,7 @@ exports[`characterization: store actions on the reference shortboard > move an o
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 47.990002,
     "thickness": 5.9641868,
     "volume": 27861.063,
@@ -493,7 +493,7 @@ exports[`characterization: store actions on the reference shortboard > paste a s
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27362.478,
@@ -543,7 +543,7 @@ exports[`characterization: store actions on the reference shortboard > scale the
   "selection": null,
   "specs": {
     "length": 197.358,
-    "maxRocker": 7.0843505,
+    "maxRocker": 14.702811,
     "maxWidth": 45.580302,
     "thickness": 6.5606054,
     "volume": 30663.55,
@@ -593,7 +593,7 @@ exports[`characterization: store actions on the reference shortboard > switch to
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27101.927,
@@ -645,7 +645,7 @@ exports[`characterization: store actions on the reference shortboard > undo, red
   "selection": null,
   "specs": {
     "length": 187.96,
-    "maxRocker": 6.4403186,
+    "maxRocker": 13.366192,
     "maxWidth": 46.990002,
     "thickness": 5.9641868,
     "volume": 27369.656,

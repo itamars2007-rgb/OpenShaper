@@ -2,6 +2,8 @@
 import { describe, expect, test } from 'vitest';
 import { readBoardJson } from '@openshaper/io';
 import {
+  cachedOutlineSegments,
+  cutoutStationBounds,
   getArea,
   getLength,
   getMaxWidth,
@@ -9,9 +11,12 @@ import {
   getThickness,
   getThicknessAtPos,
   getVolume,
+  loftPoint,
+  loftSection,
+  meshStationRange,
   type BoardMesh,
 } from '@openshaper/kernel';
-import { scaleBoard } from '@openshaper/store';
+import { createBoardStore, scaleBoard } from '@openshaper/store';
 import { INCH } from '@openshaper/units';
 import retroFishJson from './retro-fish.board.json?raw';
 import { BOARD_TEMPLATES, loadBoardTemplate } from './templates';
@@ -176,9 +181,14 @@ describe('Retro Fish: C2 metrics', () => {
     expect(m.imperial.planformAreaSqIn).toBeCloseTo(m.planformAreaCm2 / INCH ** 2, 9);
   });
 
-  test('rocker max: legacy Specs value vs the whole curve', () => {
-    expect(m.stringerRocker.maxCm).toBeCloseTo(3.5, 9);
-    expect(m.stringerRocker.maxOverWholeCurveCm).toBeCloseTo(9.6, 9);
+  test('rocker max: the whole curve, with the legacy scan alongside', () => {
+    // Stage E fix: the kernel's getMaxRocker now scans every bottom segment, so the Specs
+    // value is the nose rocker (9.6 cm), not the tail rocker the legacy scan returned
+    // (3.5 cm, which this test pinned before). maxCm follows the kernel; the legacy value
+    // is still reported under its own name. 1e-3: the max search resolves to ~1e-4 cm.
+    expect(m.stringerRocker.maxCm).toBeCloseTo(9.6, 3);
+    expect(m.stringerRocker.maxOverWholeCurveCm).toBeCloseTo(9.6, 3);
+    expect(m.stringerRocker.legacyScanCm).toBeCloseTo(3.5, 9);
   });
 
   test('no station display prints 1/1 or a negative zero', () => {
@@ -213,6 +223,9 @@ describe('Retro Fish: C2 metrics', () => {
     // The sampled minimum is not above what the mesh found (mesh vertices lie on the same surface).
     expect(b.heightCm).toBeLessThanOrEqual(b.meshCheck.lowestVertexHeightCm! + 1e-4);
     expect(b.limitations.some((l) => /swallow/i.test(l))).toBe(true);
+    expect(b.meshCheck.status).toBe('PASS');
+    expect(b.domain).toMatchObject({ tailCutout: true, notchClipped: true });
+    expect(b.domain.xFromCm).toBeCloseTo(Math.min(0.5, m.lengthCm * 1e-3), 12);
   });
 
   test('station profile: every standard station, sorted, with WP / MAXT / LOW', () => {
@@ -258,8 +271,11 @@ const sanity = (name: string, m: BoardMetrics) => {
   expect(m.envelopeArea.valueCm2, name).toBeGreaterThan(2 * m.planformAreaCm2);
   expect(m.envelopeArea.relativeDifferenceToFineMesh, name).toBeLessThan(0.01);
   expect(m.bottomSurfaceLowestPoint.heightCm, name).toBeLessThanOrEqual(m.stringerRocker.lowestPoint.heightCm + 1e-6);
-  const mesh = m.bottomSurfaceLowestPoint.meshCheck.lowestVertexHeightCm!;
-  expect(Math.abs(m.bottomSurfaceLowestPoint.heightCm - mesh), name).toBeLessThan(0.02);
+  const low = m.bottomSurfaceLowestPoint;
+  expect(low.meshCheck.status, name).toBe('PASS');
+  expect(Math.abs(low.meshCheck.deltaCm!), name).toBeLessThanOrEqual(low.meshCheck.toleranceCm);
+  expect(low.xFromTailCm, name).toBeGreaterThanOrEqual(low.domain.xFromCm);
+  expect(low.xFromTailCm, name).toBeLessThanOrEqual(low.domain.xToCm);
   const xs = m.stations.map((s) => s.xFromTailCm);
   expect([...xs].sort((a, b) => a - b), name).toEqual(xs);
   for (const s of m.stations.filter((s) => s.inRange)) {
@@ -330,5 +346,66 @@ describe('short boards: stations that cross or fall off', () => {
       }
     }
     expect(m.stations.find((s) => s.id === 'C')!.overlapsWith.length).toBeGreaterThan(0);
+  });
+});
+
+// --- stage E: the lowest point follows the mesh ------------------------------------
+
+describe('lowest point: notch and ends as the mesh has them', () => {
+  /**
+   * A fish whose first section (x = 0.84, inside the notch) has a 2 cm dip at 7 cm from
+   * the stringer, and whose tail rocker is lowered to 0.5 cm, so that the dip would be
+   * the lowest point of the board if the profile inside the notch counted. It does not:
+   * the notch reaches ~14 cm there, and the mesh cuts that part of the section away.
+   */
+  const notchDip = () => {
+    const doc = JSON.parse(retroFishJson);
+    doc.crossSections[1].knots[1].e = [7, -2];
+    doc.crossSections[1].knots[1].p = [5, -2];
+    doc.crossSections[1].knots[1].n = [9, -2];
+    // The deck and bottom share the tail tip (the deck's wins), so lower both.
+    doc.bottom[0].e[1] = 0.5;
+    doc.bottom[0].p[1] = 0.5;
+    doc.deck[0].e[1] = 0.5;
+    doc.deck[0].p[1] -= 3;
+    const store = createBoardStore();
+    store.getState().setAdjustThickness(false); // keep the dip as drawn
+    store.getState().load(readBoardJson(JSON.stringify(doc)).board);
+    return store.getState().board!;
+  };
+
+  test('a dip inside the notch is not board: the search clips it as the mesh does', () => {
+    const b = notchDip();
+    const low = computeBoardMetrics(b).bottomSurfaceLowestPoint;
+    expect(low.domain.notchClipped).toBe(true);
+    // The reported point lies on the part of its station that the mesh keeps.
+    const segments = cachedOutlineSegments(b.outline);
+    const { yIn } = cutoutStationBounds(segments, low.xFromTailCm);
+    expect(low.yFromStringerCm).toBeGreaterThanOrEqual(yIn - 1e-6);
+    // Mesh vertices lie on the same surface, so the dense search is never above them;
+    // here it finds a point between mesh stations a little lower (documented gap).
+    expect(low.meshCheck.deltaCm!).toBeLessThanOrEqual(1e-4);
+    // Without clipping (the stage C search), the notch interior would win: the same
+    // stations, whole profiles, go clearly lower than the board's real lowest point.
+    let unclipped = Infinity;
+    for (let x = low.domain.xFromCm; x <= 8; x += 0.1) {
+      const sec = loftSection(b, x);
+      if (!sec) continue;
+      for (let f = 0; f <= 1; f += 1 / 400) {
+        unclipped = Math.min(unclipped, loftPoint(sec, f).y + sec.rocker);
+      }
+    }
+    expect(unclipped).toBeLessThan(low.heightCm - 0.05);
+  });
+
+  test('the search range is the mesh station range, at both ends', () => {
+    for (const t of BOARD_TEMPLATES) {
+      const b = loadBoardTemplate(t);
+      const r = meshStationRange(b);
+      const low = computeBoardMetrics(b).bottomSurfaceLowestPoint;
+      expect(low.domain.xFromCm, t.name).toBe(r.x0);
+      expect(low.domain.xToCm, t.name).toBe(r.x1);
+      expect(low.domain.tailCutout, t.name).toBe(r.cutout);
+    }
   });
 });

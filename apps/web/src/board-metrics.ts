@@ -17,6 +17,9 @@
  *   - the geometric centroid of the volume vs a physical centre of gravity.
  */
 import {
+  cachedOutlineSegments,
+  cutoutStationBounds,
+  getLegacyMaxRocker,
   getLength,
   getRockerAtPos,
   getThickness,
@@ -26,6 +29,8 @@ import {
   hasTailCutout,
   loftPoint,
   loftSection,
+  meshStationRange,
+  notchClipRange,
   tessellateBoard,
   widthBoundsAt,
   type BezierBoard,
@@ -53,9 +58,10 @@ export const LOWEST_SEARCH = Object.freeze({
   fineStepXCm: 0.02,
   fineHalfWindowArc: 0.02,
   fineArcStep: 0.0002,
-  /** Stations closer than this to either tip are skipped: the loft floors tip width/thickness. */
-  tipMarginCm: 0.5,
 });
+
+/** The analytic search and the mesh agree when their minima differ by at most this. */
+export const LOWEST_MESH_TOLERANCE_CM = 0.01;
 
 /** Two stations closer than this (cm) are reported as overlapping. */
 export const STATION_OVERLAP_CM = 0.5;
@@ -171,51 +177,103 @@ export interface BottomLowestPoint {
   readonly heightCm: number;
   /** How far below the lowest point of the stringer it sits (≥ 0 when a concave dips). */
   readonly belowStringerLowestCm: number;
-  /** How far below the stringer at the same x: the concave depth there. */
+  /**
+   * Height difference to the stringer at the same x. Not necessarily the concave depth:
+   * tuck, edge and vee change it too.
+   */
   readonly belowStringerAtSameXCm: number;
   readonly method: string;
   readonly resolution: typeof LOWEST_SEARCH;
+  /** The stations searched: exactly the x range and the notch clipping the mesh uses. */
+  readonly domain: {
+    readonly xFromCm: number;
+    readonly xToCm: number;
+    readonly tailCutout: boolean;
+    readonly notchClipped: boolean;
+    readonly pointedTail: boolean;
+    readonly pointedNose: boolean;
+  };
   readonly limitations: readonly string[];
-  readonly meshCheck: { readonly lowestVertexHeightCm: number | null; readonly mesh: typeof ENVELOPE_MESH_FINE };
+  readonly meshCheck: {
+    readonly lowestVertexHeightCm: number | null;
+    readonly lowestVertexXCm: number | null;
+    readonly lowestVertexYCm: number | null;
+    readonly mesh: typeof ENVELOPE_MESH_FINE;
+    /** analytic − mesh (≤ 0 expected: mesh vertices lie on the surface). */
+    readonly deltaCm: number | null;
+    readonly toleranceCm: number;
+    readonly status: 'PASS' | 'WARNING' | 'NOT_RUN';
+  };
 }
 
 /**
- * Lowest point of the whole bottom surface, sampled on the lofted surface (the same
- * blend between stations the mesh and the STL use), so concave between existing
- * cross-sections is found too, not only at the sections themselves.
+ * Lowest point of the whole bottom surface.
+ *
+ * Samples the lofted surface (the point blend between stations that the mesh and the
+ * STL use), so concave between existing cross-sections is found too. It looks at the
+ * surface the mesh really has: the same station range ({@link meshStationRange}) and,
+ * in a swallow/fish notch, the same clipping ({@link notchClipRange}) — the part of a
+ * section inside the notch is not board and is not searched.
  */
-export function bottomLowestPoint(board: BezierBoard, fineMesh: BoardMesh, stringerLowestHeight: number): BottomLowestPoint {
+export function bottomLowestPoint(
+  board: BezierBoard,
+  fineMesh: BoardMesh,
+  stringerLowestHeight: number,
+): BottomLowestPoint {
   const length = getLength(board);
   const S = LOWEST_SEARCH;
+  const range = meshStationRange(board, length);
+  const segments = range.cutout ? cachedOutlineSegments(board.outline) : null;
+  let notchClipped = false;
   let best = { x: NaN, f: NaN, y: NaN, z: Infinity };
   const scan = (x: number, f0: number, f1: number, df: number) => {
     const sec = loftSection(board, x);
     if (!sec) return;
-    for (let f = f0; f <= f1 + 1e-12; f += df) {
-      const ff = Math.max(0, Math.min(1, f));
-      const p = loftPoint(sec, ff);
-      const z = p.y + sec.rocker;
-      if (Number.isFinite(z) && z < best.z) best = { x, f: ff, y: Math.abs(p.x), z };
+    let lo = 0;
+    let hi = 1;
+    if (segments) {
+      const { yIn } = cutoutStationBounds(segments, x);
+      if (yIn > 0) {
+        ({ start: lo, end: hi } = notchClipRange(sec, yIn));
+        notchClipped = true;
+      }
     }
+    const a = Math.max(f0, lo);
+    const b = Math.min(f1, hi);
+    if (!(b >= a)) return;
+    const visit = (f: number) => {
+      const p = loftPoint(sec, f);
+      const z = p.y + sec.rocker;
+      if (Number.isFinite(z) && z < best.z) best = { x, f, y: Math.abs(p.x), z };
+    };
+    for (let f = a; f < b; f += df) visit(f);
+    visit(b); // the clip boundary itself is a mesh vertex
   };
-  const x0 = S.tipMarginCm;
-  const x1 = length - S.tipMarginCm;
-  for (let x = x0; x <= x1 + 1e-9; x += S.coarseStepXCm) scan(x, 0, 1, 1 / S.coarseArcSamples);
+  const { x0, x1 } = range;
+  for (let x = x0; x < x1; x += S.coarseStepXCm) scan(x, 0, 1, 1 / S.coarseArcSamples);
+  scan(x1, 0, 1, 1 / S.coarseArcSamples);
   if (Number.isFinite(best.x)) {
     const cx = best.x;
     const cf = best.f;
-    for (let x = Math.max(x0, cx - S.fineHalfWindowXCm); x <= Math.min(x1, cx + S.fineHalfWindowXCm) + 1e-9; x += S.fineStepXCm) {
-      scan(x, Math.max(0, cf - S.fineHalfWindowArc), Math.min(1, cf + S.fineHalfWindowArc), S.fineArcStep);
-    }
+    const fx0 = Math.max(x0, cx - S.fineHalfWindowXCm);
+    const fx1 = Math.min(x1, cx + S.fineHalfWindowXCm);
+    const f0 = Math.max(0, cf - S.fineHalfWindowArc);
+    const f1 = Math.min(1, cf + S.fineHalfWindowArc);
+    for (let x = fx0; x < fx1; x += S.fineStepXCm) scan(x, f0, f1, S.fineArcStep);
+    scan(fx1, f0, f1, S.fineArcStep);
   }
   const meshLow = meshLowestVertex(fineMesh);
+  const delta = meshLow && Number.isFinite(best.z) ? best.z - meshLow.z : null;
   const limitations = [
     'Sampled, not solved: the true minimum can lie between samples; the fine pass bounds the x spacing to 0.02 cm and the arc spacing to 0.0002 of the section perimeter.',
-    `Stations within ${S.tipMarginCm} cm of either tip are skipped (the loft floors tip width and thickness there).`,
+    `Searched over the mesh's own station range, x = ${x0.toFixed(4)}–${x1.toFixed(4)} cm. Beyond it a pointed end is closed by a cap fanned to the end ring's centroid, which is never lower than the ring itself.`,
+    'Near the tips the loft floors the section width and thickness at 0.5 cm (MIN_DIM), as the mesh does.',
+    'Analytic vs mesh: the analytic minimum is on the lofted surface; the mesh is flat between vertices that lie on that surface, so its lowest point is its lowest vertex and can sit slightly above the analytic minimum. meshCheck measures that gap.',
+    'The reported volume uses a different blend between stations (control points, not sampled points); this search follows the surface the mesh and the STL use.',
   ];
-  if (hasTailCutout(board.outline)) {
+  if (range.cutout) {
     limitations.push(
-      'Swallow/fish tail: inside the notch the mesh compresses each section laterally; this search samples the uncompressed loft there. The lowest point is normally far from the notch; meshCheck uses the cutout-aware mesh.',
+      'Swallow/fish tail: inside the notch each section is clipped exactly as the mesh clips it (notchClipRange); the profile inside the notch is not board and is not searched.',
     );
   }
   const stringerHere = Number.isFinite(best.x) ? getRockerAtPos(board, best.x) : NaN;
@@ -225,10 +283,27 @@ export function bottomLowestPoint(board: BezierBoard, fineMesh: BoardMesh, strin
     heightCm: best.z,
     belowStringerLowestCm: stringerLowestHeight - best.z,
     belowStringerAtSameXCm: stringerHere - best.z,
-    method: 'dense sampling of the lofted bottom surface (coarse pass over the whole length, fine pass around the minimum)',
+    method:
+      "dense sampling of the lofted bottom surface over the mesh's station range, with the mesh's notch clipping (coarse pass over the whole length, fine pass around the minimum)",
     resolution: S,
+    domain: {
+      xFromCm: x0,
+      xToCm: x1,
+      tailCutout: range.cutout,
+      notchClipped,
+      pointedTail: range.pointed0,
+      pointedNose: range.pointed1,
+    },
     limitations,
-    meshCheck: { lowestVertexHeightCm: meshLow ? meshLow.z : null, mesh: ENVELOPE_MESH_FINE },
+    meshCheck: {
+      lowestVertexHeightCm: meshLow ? meshLow.z : null,
+      lowestVertexXCm: meshLow ? meshLow.x : null,
+      lowestVertexYCm: meshLow ? Math.abs(meshLow.y) : null,
+      mesh: ENVELOPE_MESH_FINE,
+      deltaCm: delta,
+      toleranceCm: LOWEST_MESH_TOLERANCE_CM,
+      status: delta === null ? 'NOT_RUN' : Math.abs(delta) <= LOWEST_MESH_TOLERANCE_CM ? 'PASS' : 'WARNING',
+    },
   };
 }
 
@@ -441,7 +516,7 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
     },
     conventions: {
       rockerMax:
-        'stringerRocker.maxCm is the Specs panel value (legacy: skips the last segment of the bottom curve, so it can miss the nose); maxOverWholeCurveCm includes every segment',
+        'stringerRocker.maxCm is the highest point of the whole stringer rocker, as the Specs panel shows it (every bottom segment); maxOverWholeCurveCm is the same value, kept for compatibility; legacyScanCm is the old BoardCAD value that skipped the last segment',
       rocker:
         'stringer rocker. "…Cm" = absolute height of the bottom curve above its own zero; "…AboveLowestCm" = height above the lowest point of the stringer',
       '12in': `${FOOT_CM} cm in from the tip`,
@@ -468,8 +543,10 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
       at12inFromTailCm: s.tailThickness,
     },
     stringerRocker: {
-      /** The Specs panel's value: legacy max that skips the bottom curve's last segment. */
+      /** Highest point of the whole stringer rocker (the Specs panel value). */
       maxCm: s.maxRocker,
+      /** Legacy BoardCAD scan (every bottom segment but the last); for comparison only. */
+      legacyScanCm: getLegacyMaxRocker(board),
       /** Highest point of the whole stringer rocker (every segment). */
       maxOverWholeCurveCm: Math.max(noseTip, tailTip, s.maxRocker),
       noseTipCm: noseTip,

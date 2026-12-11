@@ -9,7 +9,7 @@ import {
   getCenterWidth,
   getLength,
   getLengthOverCurve,
-  getMaxRocker,
+  getLegacyMaxRocker,
   getMaxThickness,
   getMaxWidth,
   getMaxWidthPos,
@@ -73,7 +73,10 @@ for (const name of ['shortboard', 'funboard', 'longboard']) {
     it('center width', () => within(getCenterWidth(b), g.centerWidth, DIM));
     it('thickness', () => within(getThickness(b), g.thickness, DIM));
     it('max thickness', () => within(getMaxThickness(b), g.maxThickness, DIM));
-    it('max rocker', () => within(getMaxRocker(b), g.maxRocker, DIM));
+    // golden.json holds BoardCAD's legacy max rocker (every bottom segment but the last).
+    // The kernel's getMaxRocker now scans every segment (see board.max-rocker.test.ts);
+    // the legacy scan stays pinned to the frozen fixture under its own name.
+    it('max rocker (legacy scan)', () => within(getLegacyMaxRocker(b), g.maxRocker, DIM));
 
     it('per-station width/rocker/thickness', () => {
       for (const s of g.stations) {

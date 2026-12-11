@@ -562,3 +562,85 @@ describe('V13: geometry reconstruction through replace_curve', () => {
     expect(store.getState().past).toHaveLength(0);
   });
 });
+
+// --- stage E ------------------------------------------------------------------------
+
+describe('stage E: dry run on an isolated copy', () => {
+  test('the app store gets no update at all, and the report equals the real edit', () => {
+    const store = storeWith(advancedFish());
+    const cur = store.getState().board!.outline;
+    const knots = explicit(cur);
+    knots[3] = { source: 3, end: { x: cur.knots[3]!.end.x, y: cur.knots[3]!.end.y + 0.4 } };
+    let updates = 0;
+    const unsubscribe = store.subscribe(() => {
+      updates += 1;
+    });
+    const dry = applyCurveReplacement(store, { target: OUTLINE, spline: { knots }, dryRun: true });
+    unsubscribe();
+    expect(updates).toBe(0);
+    const real = applyCurveReplacement(store, { target: OUTLINE, spline: { knots } });
+    const strip = (r: typeof dry) => ({ ...r, dryRun: undefined, undo: undefined });
+    expect(strip(dry)).toEqual(strip(real));
+  });
+
+  test('a dry run that would fail fails the same way, still without touching the store', () => {
+    const store = storeWith(advancedFish());
+    const before = snapshot(store);
+    let updates = 0;
+    const unsubscribe = store.subscribe(() => {
+      updates += 1;
+    });
+    const cur = before.board!.deck;
+    const knots = explicit(cur);
+    knots[2] = { source: 2, end: { x: cur.knots[2]!.end.x, y: -2 } };
+    expectCode(() => applyCurveReplacement(store, { target: DECK, spline: { knots }, dryRun: true }), 'POST_CHECK_FAILED');
+    unsubscribe();
+    expect(updates).toBe(0);
+    expectUnchanged(store, before);
+  });
+});
+
+describe('stage E: length changes and cross-section stations', () => {
+  /** The outline with every knot on the nose station moved to x = `length`. */
+  const shortened = (b: BezierBoard, length: number): KnotInput[] => {
+    const nose = Math.max(...b.outline.knots.map((k) => k.end.x));
+    return b.outline.knots.map((k, i) => (k.end.x === nose ? { source: i, end: { x: length, y: k.end.y } } : { source: i }));
+  };
+
+  test('shortening the outline brings the nose end section along, and reports it', () => {
+    const store = storeWith(advancedFish());
+    const b = store.getState().board!;
+    const n = b.crossSections.length;
+    const lastInterior = b.crossSections[n - 2]!.position;
+    const length = (lastInterior + b.crossSections[n - 1]!.position) / 2;
+    const r = applyCurveReplacement(store, { target: OUTLINE, spline: { knots: shortened(b, length) } });
+    const after = store.getState().board!;
+    expect(after.crossSections[n - 1]!.position).toBeCloseTo(length, 9);
+    expect(r.sectionPositionsChanged).toEqual([{ index: n - 1, before: b.crossSections[n - 1]!.position, after: after.crossSections[n - 1]!.position }]);
+  });
+
+  test('shortening past an interior section is refused with SECTION_OUT_OF_RANGE, nothing changes', () => {
+    const store = storeWith(advancedFish());
+    const before = snapshot(store);
+    const b = before.board!;
+    const n = b.crossSections.length;
+    const e = expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: shortened(b, b.crossSections[n - 2]!.position - 1) } }),
+      'SECTION_OUT_OF_RANGE',
+    );
+    expect(e.details).toMatchObject([{ index: n - 2 }]);
+    expectUnchanged(store, before);
+    expect(store.getState().rejectedEdit).toBeNull();
+    // The dry run says the same, from its isolated copy.
+    expectCode(
+      () =>
+        applyCurveReplacement(store, {
+          target: OUTLINE,
+          spline: { knots: shortened(b, b.crossSections[n - 2]!.position - 1) },
+          dryRun: true,
+        }),
+      'SECTION_OUT_OF_RANGE',
+    );
+    expectUnchanged(store, before);
+  });
+});

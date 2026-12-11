@@ -776,12 +776,54 @@ const clampHandleFloor = (
  * tip pulls the other along instead of snapping back. Defaults to the deck. The pass
  * is idempotent, so it is safe to run after every edit and on load.
  */
+/**
+ * The tail and nose end sections (index 0 and last) sit at the board's stations 0 and
+ * length. When the outline changes the length, the end sections follow it; before, the
+ * nose end section kept its old position (e.g. 180 cm on a board shortened to 165.1),
+ * which left a stale station in the file and let an interior section be moved or added
+ * beyond the nose. The nose end section is never pulled back past an interior section:
+ * that state is an invalid edit, refused at commit (see {@link sectionsOutOfRange}).
+ */
+const pinEndSections = (
+  sections: readonly CrossSection[],
+  length: number,
+): readonly CrossSection[] => {
+  const n = sections.length;
+  if (n < 2 || !Number.isFinite(length) || length <= 0) return sections;
+  const first = sections[0]!;
+  const last = sections[n - 1]!;
+  const lastInterior = n > 2 ? sections[n - 2]!.position : 0;
+  const tail = first.position !== 0 ? crossSection(0, first.spline) : first;
+  const nosePos = length > lastInterior ? length : last.position;
+  const nose = last.position !== nosePos ? crossSection(nosePos, last.spline) : last;
+  if (tail === first && nose === last) return sections;
+  return sections.map((s, i) => (i === 0 ? tail : i === n - 1 ? nose : s));
+};
+
+/**
+ * Interior cross-sections that lie outside the board (position <= 0 or >= length).
+ * Shortening the outline past a section produces this; edits that would create it are
+ * refused (store `commit` / `endEdit`), but a board that already has it stays editable.
+ */
+export const sectionsOutOfRange = (
+  b: BezierBoard,
+): { index: number; position: number; length: number }[] => {
+  const length = getLength(b);
+  const out: { index: number; position: number; length: number }[] = [];
+  for (let i = 1; i < b.crossSections.length - 1; i++) {
+    const position = b.crossSections[i]!.position;
+    if (!(position > 0 && position < length)) out.push({ index: i, position, length });
+  }
+  return out;
+};
+
 export const enforceJunctions = (b: BezierBoard, changed?: SplineTarget): BezierBoard => {
   const length = getLength(b);
 
   // Cross-section center endpoints → x = 0 (stringer) (JC-4 x); the inward rail handles
   // at those tips must not cross to the mirrored half (JC-8: toNext.x / toPrev.x ≥ 0).
-  const crossSections = b.crossSections.map((cs) => {
+  const pinnedEnds = pinEndSections(b.crossSections, length);
+  const crossSections = pinnedEnds.map((cs) => {
     const last = cs.spline.knots.length - 1;
     if (last < 0) return cs;
     let s = cs.spline;
