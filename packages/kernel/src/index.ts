@@ -35,6 +35,7 @@ export * from './section-fit';
 export * from './bspline-surface';
 export * from './board-surface';
 export * from './tessellate';
+export * from './mesh-check';
 export * from './guides';
 export * from './fins';
 export * from './tunni';
