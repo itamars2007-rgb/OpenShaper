@@ -203,6 +203,15 @@ export interface BoardState {
   canRedo: () => boolean;
   /** Jump straight back to `past[index]`, moving the jumped-over steps onto the redo stack. */
   jumpTo: (index: number) => void;
+  /**
+   * Install a document computed elsewhere (an isolated copy of this store, as the atomic
+   * multi-curve edit does) as ONE labelled history step. The board is taken as given:
+   * the cross-section adjust pass is not run again, since the copy already ran it with
+   * the same `adjustThickness`. Refused (returns false, nothing changes) with no board,
+   * mid-drag, or when it would newly leave interior sections outside the board
+   * (`rejectedEdit` is set, as for any edit).
+   */
+  commitExternalEdit: (board: BezierBoard, refPoints: RefPoints, label: string) => boolean;
 }
 
 const MAX_HISTORY = 200;
@@ -694,6 +703,20 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       },
       canUndo: () => get().past.length > 0,
       canRedo: () => get().future.length > 0,
+
+      commitExternalEdit: (next, nextRefs, label) => {
+        const state = get();
+        if (!state.board || state.editing) return false;
+        const out = newlyOutOfRange(state.board, next);
+        if (out.length > 0) {
+          set({ rejectedEdit: { label, reason: 'section-out-of-range', sections: out } });
+          return false;
+        }
+        set(selectionAfterHistory(state.board, next, nextRefs, state));
+        record(next, nextRefs, label);
+        if (get().rejectedEdit !== null) set({ rejectedEdit: null });
+        return true;
+      },
 
       jumpTo: (index) => {
         const state = get();
