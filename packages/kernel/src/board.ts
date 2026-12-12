@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 import {
   maxY as splineMaxY,
   maxYAll,
@@ -34,7 +34,7 @@ import { vec2, type Vec2 } from './vec2';
  * dispatches on this type, so volume / center-of-mass / area distribution follow
  * the selected model (the sLinear port is pinned to golden data in
  * board.slinear.test.ts). Rendering and exports (`getInterpolatedCrossSection`,
- * tessellation) always use the control-point model ג€” porting the sLinear surface
+ * tessellation) always use the control-point model — porting the sLinear surface
  * into the mesh/preview path is still open.
  */
 export type InterpolationType = 'controlPoint' | 'sLinear';
@@ -43,16 +43,16 @@ export type InterpolationType = 'controlPoint' | 'sLinear';
  * The surfboard model, ported from legacy `board.BezierBoard`.
  *
  * Geometry:
- *   - outline: half-width vs length (p32). width = 2ֲ·y.
+ *   - outline: half-width vs length (p32). width = 2·y.
  *   - bottom:  rocker curve (p33). rocker = y.
  *   - deck:    deck curve (p34).
  *   - crossSections: profile sections by longitudinal position (p35), sorted,
  *     including the dummy zero-sections at tail (pos 0) and nose (pos length).
  *
- * Internal units are centimeters (so volume is cmֲ³, area cmֲ²).
+ * Internal units are centimeters (so volume is cm³, area cm²).
  *
  * Orientation is fixed: the tail is always at x=0 and the nose at x=length. It is a
- * rule, not a property of the shape ג€” nothing detects or corrects it, and no code
+ * rule, not a property of the shape — nothing detects or corrects it, and no code
  * should infer the ends from width, rocker or anything else.
  */
 export interface BezierBoard {
@@ -67,7 +67,7 @@ export interface BezierBoard {
 }
 
 // Legacy fixed integration resolutions (BezierBoard.*_SPLITS). These are NO LONGER
-// the defaults of the *longitudinal* integral ג€” getVolume / getArea / getCenterOfMass
+// the defaults of the *longitudinal* integral — getVolume / getArea / getCenterOfMass
 // now drive the length axis with `adaptiveSimpson` (see ADAPTIVE_REL_TOL below).
 // They survive as:
 //   - VOLUME_X_SPLITS / MASS_X_SPLITS: the default trapezoid resolution of the INNER
@@ -76,7 +76,7 @@ export interface BezierBoard {
 //     so the legacy fixed-split numbers remain available on demand (and the sLinear
 //     per-station area golden, which uses SLINEAR_AREA_SPLITS, is untouched).
 // Quadrupling the longitudinal splits moved volume/CoM on the golden boards by < 0.5%,
-// but planshape area by up to ~0.63% (longboard) ג€” AREA_SPLITS was the least-converged
+// but planshape area by up to ~0.63% (longboard) — AREA_SPLITS was the least-converged
 // legacy resolution. The adaptive default lands on the converged value; the resulting
 // intentional divergences from legacy are recorded in docs/specs/divergences.md.
 const VOLUME_X_SPLITS = 10;
@@ -85,14 +85,14 @@ const AREA_SPLITS = 10;
 // getVolumeAndCenterOfMass relies on that to reuse the volume as the CoM weight.
 const MASS_X_SPLITS = VOLUME_X_SPLITS;
 // Legacy longitudinal split counts (VOLUME_Y_SPLITS=30, MASS_Y_SPLITS=10) are no
-// longer defaults ג€” the length axis is adaptive. Callers reproduce them by passing
+// longer defaults — the length axis is adaptive. Callers reproduce them by passing
 // `lengthSplits` explicitly (see board.integration.test.ts).
 
 // Relative tolerance for the adaptive longitudinal integral (volume / area / CoM).
 // Chosen for the volume worker hot path: getVolume re-runs on every settled edit, so
 // the integrand (a cross-section area sample) must not be over-evaluated. Measured on
-// the golden boards, 1e-5 is fully converged ג€” it reproduces the volume/area/CoM that a
-// 4x-finer fixed Simpson gives, while costing only ~13ג€“260 integrand calls per board
+// the golden boards, 1e-5 is fully converged — it reproduces the volume/area/CoM that a
+// 4x-finer fixed Simpson gives, while costing only ~13–260 integrand calls per board
 // (vs the legacy fixed ~90). 1e-6 roughly doubles the call count for no measurable
 // accuracy gain on these boards; 1e-4 leaves volume ~0.17% short of converged on the
 // funboard. See board.integration.test.ts for the convergence oracle.
@@ -135,7 +135,7 @@ export const getLength = (b: BezierBoard): number => {
 
 /**
  * Inner/outer half-widths at station `x`. For a normal (single-valued) outline the
- * inner wall is 0 and the outer rail is the exact `valueAt` ג€” bit-identical to the
+ * inner wall is 0 and the outer rail is the exact `valueAt` — bit-identical to the
  * legacy. For a concave tail (swallow / fish) the outline is non-monotonic, so the
  * widths come from the polyline `(y_in, y_out)` split instead.
  */
@@ -145,8 +145,8 @@ export const widthBoundsAt = (b: BezierBoard, pos: number): WidthBounds =>
     : { yIn: 0, yOut: valueAt(b.outline, pos) };
 
 /**
- * Full outer width at `x` (legacy getWidth = 2ֲ·outline.y). For a concave tail this
- * is the outer rail width (2ֲ·y_out); the notch is accounted for separately via
+ * Full outer width at `x` (legacy getWidth = 2·outline.y). For a concave tail this
+ * is the outer rail width (2·y_out); the notch is accounted for separately via
  * {@link widthBoundsAt} in volume/area/mesh so the section is scaled to the rail.
  */
 export const getWidthAtPos = (b: BezierBoard, pos: number): number =>
@@ -217,7 +217,7 @@ export const getPreviousCrossSectionIndex = (b: BezierBoard, pos: number): numbe
   let index = getNearestCrossSectionIndex(b, pos);
   if (b.crossSections[index]!.position >= pos) index -= 1;
   if (index === 0) index = 1;
-  // Unreachable, kept as ported: `index` starts at a real station (ג‰₪ length - 2)
+  // Unreachable, kept as ported: `index` starts at a real station (≤ length - 2)
   // and only ever decreases, so it never exceeds length - 2. Pinned by
   // board.station-index.test.ts (P42).
   if (index > b.crossSections.length - 2) index = b.crossSections.length;
@@ -250,13 +250,13 @@ const getNextCrossSectionPos = (b: BezierBoard, pos: number): number => {
  *
  * Blends the two bracketing stations' CONTROL POINTS. Used for the 2D section
  * preview, for the section stored by `insertCrossSection`, for DXF/PDF section
- * curves, for HWS ribs and for the volume integrand ג€” everywhere a curve, rather
+ * curves, for HWS ribs and for the volume integrand — everywhere a curve, rather
  * than a set of points, is what's wanted.
  *
  * The 3D mesh and the STL do NOT come through here: they use `loft.ts`, which
  * blends sampled points instead. Control-point blending pairs knots by array
  * index, which can lerp mismatched tangent handles into a near-cusp the surface
- * shows as a pinch ג€” see that file for the full account.
+ * shows as a pinch — see that file for the full account.
  */
 export const getInterpolatedCrossSection = (b: BezierBoard, x: number): CrossSection | null => {
   const cs = b.crossSections;
@@ -292,20 +292,20 @@ export const getInterpolatedCrossSection = (b: BezierBoard, x: number): CrossSec
 };
 
 // Below this (cm) a station is considered already at the target dimension, so it
-// is left alone ג€” avoids pointless re-allocation (and float drift) on edits that
+// is left alone — avoids pointless re-allocation (and float drift) on edits that
 // don't move that station's thickness/width.
 const ADJUST_EPS = 1e-6;
 
 /**
  * Re-scale every interior (non-dummy) station so its centerline thickness and width
- * match the board's global curves at that position ג€” legacy
+ * match the board's global curves at that position — legacy
  * `BezierBoard.adjustCrosssectionsToThicknessAndWidth`, which the legacy app runs after
  * every rocker / outline / cross-section edit.
  *
  * This is what couples the curves: the rocker+deck own a station's centerline thickness
  * (`getThicknessAtPos`) and the outline owns its width (`getWidthAtPos`), so editing a
  * global curve resizes the stored stations in that area, and a section edit only restyles
- * the profile shape. The nose/tail dummies (index 0 and last) are left untouched ג€” their
+ * the profile shape. The nose/tail dummies (index 0 and last) are left untouched — their
  * ~zero dimensions would blow up the scale. Returns the same board reference when no
  * station needed to move (so undo / React don't see churn).
  */
@@ -336,7 +336,7 @@ export const adjustCrossSectionsToThicknessAndWidth = (b: BezierBoard): BezierBo
 // `splits` argument and uses BezierBoard.AREA_SPLITS). Kept fixed for golden fidelity.
 const SLINEAR_AREA_SPLITS = AREA_SPLITS;
 
-/** Center thickness of a cross-section at xג‰ˆ0 (legacy getThicknessAtPos(ZERO)). */
+/** Center thickness of a cross-section at x≈0 (legacy getThicknessAtPos(ZERO)). */
 const csThicknessAtZero = (spline: Spline): number =>
   valueAtReverse(spline, T_ZERO) - valueAt(spline, T_ZERO);
 
@@ -345,7 +345,7 @@ const csThicknessAtZero = (spline: Spline): number =>
  * the board's width and thickness there, their blend weight, and the rocker. Ported
  * from BezierBoardSLinearInterpolationSurfaceModel.getPointAt, split so that the
  * per-x work (two spline rescales, station lookups) is done once per x rather than
- * once per sample ג€” the area integral samples every x ~22 times. Every expression
+ * once per sample — the area integral samples every x ~22 times. Every expression
  * is the legacy one, in the same order, so the results are unchanged bit for bit.
  */
 interface SLinearStation {
@@ -405,7 +405,7 @@ const sLinearSpan = (
 };
 
 /**
- * Point on the sLinear surface at arc-length parameter sגˆˆ[0,1] within `span`, as
+ * Point on the sLinear surface at arc-length parameter s∈[0,1] within `span`, as
  * (y = lateral, z = height incl. rocker).
  */
 const sLinearPoint = (
@@ -471,7 +471,7 @@ const getControlPointCrossSectionAreaAt = (b: BezierBoard, x: number, splits: nu
 /**
  * Lateral compression a concave-tail notch applies to a station's section. The
  * cutout loft squeezes the full section into the band [y_in, y_out], so the foam
- * cross-section area (matching the rendered mesh) scales by (y_out גˆ’ y_in)/y_out.
+ * cross-section area (matching the rendered mesh) scales by (y_out − y_in)/y_out.
  * 1 for a normal board, so volume / mass stay bit-identical.
  */
 const cutoutAreaFactor = (b: BezierBoard, x: number): number => {
@@ -519,7 +519,7 @@ export const getCrossSectionAreaAt = (b: BezierBoard, x: number, splits: number)
 };
 
 /**
- * Board volume in cmֲ³ (legacy getVolume).
+ * Board volume in cm³ (legacy getVolume).
  *
  * The longitudinal integral defaults to {@link adaptiveSimpson}; pass
  * `opts.lengthSplits` to force the legacy fixed-split Simpson instead. The inner
@@ -537,7 +537,7 @@ export const getVolume = (b: BezierBoard, opts: IntegrationOptions = {}): number
 };
 
 /**
- * Planshape area in cmֲ² (legacy getArea): integral of width over length.
+ * Planshape area in cm² (legacy getArea): integral of width over length.
  *
  * Defaults to {@link adaptiveSimpson}; pass `splits` to force the legacy
  * fixed-split Simpson (e.g. `getArea(b, 10)` reproduces the legacy value).
@@ -545,8 +545,8 @@ export const getVolume = (b: BezierBoard, opts: IntegrationOptions = {}): number
 export const getArea = (b: BezierBoard, splits?: number): number => {
   const a = T_ZERO;
   const bEnd = getLength(b) - T_ZERO;
-  // Foam width = 2ֲ·(y_out גˆ’ y_in): a concave tail's notch removes the inner strip.
-  // For a normal outline y_in = 0, so this is exactly the legacy 2ֲ·outline.y.
+  // Foam width = 2·(y_out − y_in): a concave tail's notch removes the inner strip.
+  // For a normal outline y_in = 0, so this is exactly the legacy 2·outline.y.
   const widthAt = (x: number): number => {
     const { yIn, yOut } = widthBoundsAt(b, x);
     return (yOut - yIn) * 2;
@@ -559,17 +559,17 @@ export const getArea = (b: BezierBoard, splits?: number): number => {
 /**
  * Longitudinal center of mass (legacy getCenterOfMass), assuming uniform density.
  *
- * CoM = גˆ« xֲ·A(x) dx / גˆ« A(x) dx. Both the moment and the weight integrals default
+ * CoM = ∫ x·A(x) dx / ∫ A(x) dx. Both the moment and the weight integrals default
  * to {@link adaptiveSimpson} (replacing the legacy manual fixed-step Simpson loop);
  * pass `opts.lengthSplits` to fall back to the fixed-split integrator. The adaptive
- * NaNג†’0 guarding matches the legacy loop's per-sample guarding.
+ * NaN→0 guarding matches the legacy loop's per-sample guarding.
  */
 export const getCenterOfMass = (
   b: BezierBoard,
   opts: IntegrationOptions & {
     /**
      * The weight integral, if already known. With default options it is exactly
-     * {@link getVolume} (same integrand, splits and tolerance) ג€” see
+     * {@link getVolume} (same integrand, splits and tolerance) — see
      * {@link getVolumeAndCenterOfMass}. Ignored on the fixed-split path.
      */
     weight?: number;

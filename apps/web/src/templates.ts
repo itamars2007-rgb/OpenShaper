@@ -1,7 +1,7 @@
-﻿import { parseBrd, readBoardJson } from '@openshaper/io';
+import { parseBrd, readBoardJson } from '@openshaper/io';
 import retroFishJson from './retro-fish.board.json?raw';
 /**
- * Starting board templates ג€” the three the legacy BoardCAD-LE shipped in its
+ * Starting board templates — the three the legacy BoardCAD-LE shipped in its
  * "New Board" chooser (boardcad.DefaultBrds): Shortboard, Funboard, Longboard.
  * The exact legacy `.brd` data is bundled here so each template loads the real
  * board geometry (authentic outline / rocker / sections), not an approximation.

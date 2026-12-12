@@ -1,4 +1,4 @@
-﻿import { loftCrossSection } from './loft';
+import { loftCrossSection } from './loft';
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { splineFromKnots, valueAt, valueAtReverse } from './bezier-spline';
@@ -36,7 +36,7 @@ describe('deckZAt / bottomZAt', () => {
     }
   });
 
-  it('box board with linear rocker: z follows slopeֲ·x exactly', () => {
+  it('box board with linear rocker: z follows slope·x exactly', () => {
     const k = 0.08;
     const b = boxBoard({ length: 100, halfWidth: 20, thickness: 5, rockerSlope: k });
     for (const x of [10, 50, 90]) {
@@ -116,7 +116,7 @@ describe('deckZAt / bottomZAt', () => {
 });
 
 describe('outlineInsetPointAt', () => {
-  it('box board: inset by d is exactly (x, halfWidth גˆ’ d)', () => {
+  it('box board: inset by d is exactly (x, halfWidth − d)', () => {
     const b = boxBoard({ length: 100, halfWidth: 20 });
     for (const x of [10, 50, 90]) {
       const p = outlineInsetPointAt(b, x, 3);
@@ -142,7 +142,7 @@ describe('outlineInsetPointAt', () => {
 });
 
 describe('outlineInsetHalfWidthAt', () => {
-  it('box board: constant halfWidth גˆ’ d at every station', () => {
+  it('box board: constant halfWidth − d at every station', () => {
     const b = boxBoard({ length: 100, halfWidth: 20 });
     for (const x of [15, 50, 85]) {
       expect(outlineInsetHalfWidthAt(b, x, 3)).toBeCloseTo(17, 4);
@@ -152,7 +152,7 @@ describe('outlineInsetHalfWidthAt', () => {
   it('curvy outline: at max width the offset curve is d inside the outline', () => {
     const b = curvyBoard();
     // Max width is at x=50 where the outline tangent is longitudinal, so the
-    // normal is purely lateral: offset half-width = outline גˆ’ d exactly.
+    // normal is purely lateral: offset half-width = outline − d exactly.
     expect(outlineInsetHalfWidthAt(b, 50, 2)).toBeCloseTo(valueAt(b.outline, 50) - 2, 3);
   });
 
