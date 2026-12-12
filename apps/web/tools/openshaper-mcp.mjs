@@ -326,6 +326,38 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: { type: 'object', additionalProperties: false, properties: {} }
     },
     {
+      name: 'validate_board',
+      description: 'Validate the geometry of the open board against Board-Geometry-Standard §11 ' +
+        '(read-only; never changes the board). Returns geometryStatus PASS / WARNING / FAIL, the ' +
+        'qualifications that limit a PASS (critical checks that could not run, e.g. no targets given), ' +
+        'and every check with code (S-structure, V-standard, M-mesh), type (E error / W warning / I info), ' +
+        'status, value, tolerance and method. Mesh topology and volume are checked on the STL the app ' +
+        'exports; self-intersection is best effort on the display mesh (none found is not a proof). ' +
+        'manufacturing is always NOT_RUN: a PASS is not a CNC-readiness assessment. Optional targets ' +
+        '(cm, litres) enable the V-01 dimension and volume checks.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          targets: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              lengthCm: { type: 'number', exclusiveMinimum: 0 },
+              maxWidthCm: { type: 'number', exclusiveMinimum: 0 },
+              centerThicknessCm: { type: 'number', exclusiveMinimum: 0 },
+              volumeL: { type: 'number', exclusiveMinimum: 0 },
+              volumeToleranceL: {
+                type: 'number',
+                exclusiveMinimum: 0,
+                description: 'Absolute volume tolerance in litres. Default ±1%; use 0.01 right after set_target_volume.'
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       name: 'get_board',
       description: 'Read the current surfboard dimensions, volume and rocker.',
       inputSchema: {
@@ -380,7 +412,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics', 'validate_board'].includes(name)) {
       throw new Error('Unknown tool');
     }
 

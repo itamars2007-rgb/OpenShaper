@@ -52,8 +52,8 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
   const names = tools.map((t) => t.name);
   for (const n of ORIGINAL_TOOLS) assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(ORIGINAL_TOOLS.length, 21);
-  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics']) assert.ok(names.includes(n), `missing ${n}`);
-  assert.equal(names.length, 25);
+  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics', 'validate_board']) assert.ok(names.includes(n), `missing ${n}`);
+  assert.equal(names.length, 26);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -99,6 +99,18 @@ test('get_board_metrics is read-only, takes no arguments, and fails cleanly with
   assert.deepEqual(def.inputSchema.properties, {});
   assert.equal(def.inputSchema.additionalProperties, false);
   const r = await client.callTool({ name: 'get_board_metrics', arguments: {} });
+  assert.ok(r.isError);
+});
+
+test('validate_board is declared read-only with optional targets, and fails cleanly without the app', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'validate_board');
+  assert.equal(def.inputSchema.additionalProperties, false);
+  assert.equal(def.inputSchema.required, undefined);
+  assert.deepEqual(Object.keys(def.inputSchema.properties.targets.properties).sort(), ['centerThicknessCm', 'lengthCm', 'maxWidthCm', 'volumeL', 'volumeToleranceL']);
+  assert.match(def.description, /read-only/);
+  assert.match(def.description, /NOT_RUN/);
+  const r = await client.callTool({ name: 'validate_board', arguments: {} });
   assert.ok(r.isError);
 });
 
