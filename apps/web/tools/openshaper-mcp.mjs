@@ -291,6 +291,97 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       }
     },
     {
+      name: 'edit_board_curves',
+      description: 'Apply several edits as ONE operation (atomic): replace curves (same target/spline as replace_curve) and ' +
+        'add / move / delete interior cross-sections, in order; section indices refer to the state after the previous ' +
+        'operation. Use it whenever curves must change together, e.g. bottom and deck for a rocker change that keeps the ' +
+        'foil: intermediate states may be invalid, only the final board is checked. The final board is validated with ' +
+        'validate_board and refused (FINAL_STATE_INVALID, nothing changed) if it fails a critical (E) check that it passed ' +
+        'before; failures the board already had are reported, not blocking. A failed operation (OPERATION_FAILED, with its ' +
+        'index and the reports of the ones before) leaves board and history unchanged. Refused if the board changes in the ' +
+        'app meanwhile (DOCUMENT_CHANGED). Success is one undo step. expectedRevisions (keys outline, bottom, deck, ' +
+        'crossSection:<i>; values from get_curve) refuse stale edits; dryRun previews with the same report. Units: cm.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          operations: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 50,
+            items: {
+              type: 'object',
+              properties: {
+                op: { enum: ['replace_curve', 'add_cross_section', 'move_cross_section', 'delete_cross_section'] },
+                target: {
+                  type: 'object',
+                  properties: {
+                    kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
+                    index: { type: 'integer', minimum: 0 }
+                  },
+                  required: ['kind']
+                },
+                spline: {
+                  type: 'object',
+                  properties: {
+                    knots: {
+                      type: 'array',
+                      minItems: 2,
+                      maxItems: 100,
+                      items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: {
+                          source: { anyOf: [{ type: 'integer', minimum: 0 }, { const: 'new' }] },
+                          end: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                          tangentToPrev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                          tangentToNext: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                          continuous: { type: 'boolean' },
+                          other: { type: 'boolean' },
+                          lock: {
+                            anyOf: [
+                              { type: 'null' },
+                              {
+                                type: 'object',
+                                additionalProperties: false,
+                                properties: {
+                                  prev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                                  next: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  required: ['knots']
+                },
+                position: { type: 'number', description: 'cm from the tail (add/move)' },
+                index: { type: 'integer', minimum: 1, description: 'interior cross-section index (move/delete)' }
+              },
+              required: ['op']
+            }
+          },
+          expectedRevisions: { type: 'object', additionalProperties: { type: 'string' } },
+          dryRun: { type: 'boolean' },
+          targets: {
+            type: 'object',
+            additionalProperties: false,
+            description: 'Optional validate_board targets (cm, litres) for the final check.',
+            properties: {
+              lengthCm: { type: 'number', exclusiveMinimum: 0 },
+              maxWidthCm: { type: 'number', exclusiveMinimum: 0 },
+              centerThicknessCm: { type: 'number', exclusiveMinimum: 0 },
+              volumeL: { type: 'number', exclusiveMinimum: 0 },
+              volumeToleranceL: { type: 'number', exclusiveMinimum: 0 }
+            }
+          }
+        },
+        required: ['operations']
+      }
+    },
+    {
       name: 'get_rail_presets',
       description: 'List native professional surfboard rail profiles.',
       inputSchema: { type: 'object', properties: {} }
@@ -412,7 +503,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics', 'validate_board'].includes(name)) {
+    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics', 'validate_board', 'edit_board_curves'].includes(name)) {
       throw new Error('Unknown tool');
     }
 

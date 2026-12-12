@@ -10,6 +10,7 @@ import { boardStore } from './store';
 import { documentState, loadDocument, markSaved, serializeForSave } from './claude-files';
 import { computeBoardMetrics } from './board-metrics';
 import { validateBoard } from './board-validate';
+import { applyBoardEdit } from './board-edit';
 import { applyCurveReplacement, describeCurve, type ReplaceCurveRequest } from './curve-edit';
 import {
   getLength,
@@ -265,6 +266,12 @@ case 'get_rail_presets':
           const state = boardStore.getState();
           if (!state.board) throw new Error('No board loaded');
           result = computeBoardMetrics(state.board, state.refPoints);
+          break;
+        }
+
+        case 'edit_board_curves': {
+          const edit = applyBoardEdit(boardStore, command.args ?? {});
+          result = { ...claudeBridge.getBoard(), edit };
           break;
         }
 

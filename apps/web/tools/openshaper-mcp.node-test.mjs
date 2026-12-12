@@ -52,8 +52,8 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
   const names = tools.map((t) => t.name);
   for (const n of ORIGINAL_TOOLS) assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(ORIGINAL_TOOLS.length, 21);
-  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics', 'validate_board']) assert.ok(names.includes(n), `missing ${n}`);
-  assert.equal(names.length, 26);
+  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics', 'validate_board', 'edit_board_curves']) assert.ok(names.includes(n), `missing ${n}`);
+  assert.equal(names.length, 27);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -111,6 +111,28 @@ test('validate_board is declared read-only with optional targets, and fails clea
   assert.match(def.description, /read-only/);
   assert.match(def.description, /NOT_RUN/);
   const r = await client.callTool({ name: 'validate_board', arguments: {} });
+  assert.ok(r.isError);
+});
+
+test('edit_board_curves: operations required (1..50), replace_curve schema reused exactly, no $ref', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'edit_board_curves');
+  const rc = tools.find((t) => t.name === 'replace_curve');
+  assert.deepEqual(def.inputSchema.required, ['operations']);
+  assert.equal(def.inputSchema.additionalProperties, false);
+  const ops = def.inputSchema.properties.operations;
+  assert.equal(ops.minItems, 1);
+  assert.equal(ops.maxItems, 50);
+  assert.deepEqual(ops.items.properties.op.enum, ['replace_curve', 'add_cross_section', 'move_cross_section', 'delete_cross_section']);
+  assert.deepEqual(ops.items.properties.target, rc.inputSchema.properties.target);
+  assert.deepEqual(ops.items.properties.spline, rc.inputSchema.properties.spline);
+  for (const f of ['expectedRevisions', 'dryRun', 'targets']) assert.ok(def.inputSchema.properties[f], f);
+  assert.doesNotMatch(JSON.stringify(def.inputSchema), /\$ref|\$defs/);
+  assert.match(def.description, /FINAL_STATE_INVALID/);
+});
+
+test('edit_board_curves fails cleanly without the app', async () => {
+  const r = await client.callTool({ name: 'edit_board_curves', arguments: { operations: [{ op: 'add_cross_section', position: 50 }] } });
   assert.ok(r.isError);
 });
 

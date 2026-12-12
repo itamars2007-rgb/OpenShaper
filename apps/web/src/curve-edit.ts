@@ -460,7 +460,7 @@ export interface ReplaceCurveReport {
  * Set directly (not through `load`), so the board is the very object the app holds and
  * no load-time normalisation runs.
  */
-function isolatedStore(state: BoardState): StoreApi<BoardState> {
+export function isolatedStore(state: BoardState): StoreApi<BoardState> {
   const work = createBoardStore();
   work.setState({
     board: state.board,
