@@ -30,7 +30,12 @@ import path from 'node:path';
 
 export const BOARD_EXTENSION = '.board';
 export const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
-export const DEFAULT_ROOT_NAMES = Object.freeze(['Board-Library', 'Validation', 'Projects', 'Exports']);
+export const DEFAULT_ROOT_NAMES = Object.freeze([
+  'Board-Library',
+  'Validation',
+  'Projects',
+  'Exports',
+]);
 const MAX_DEPTH = 8;
 const MAX_LIST_ENTRIES = 2000;
 const MAX_REL_PATH_LENGTH = 400;
@@ -40,6 +45,7 @@ const MAX_SUPPORTED_VERSION = 2;
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 // Characters Windows forbids in a name, plus ASCII control characters.
+// eslint-disable-next-line no-control-regex -- control characters are exactly what file names must not contain
 const FORBIDDEN_CHARS = /[<>:"|?*\\\u0000-\u001f]/;
 
 /** An error the adapters can report verbatim: no stack, no absolute paths. */
@@ -81,7 +87,8 @@ export function parseRelPath(relPath, rootNames) {
   const segments = relPath.split('/');
   for (const s of segments) {
     if (s === '') fail('INVALID_PATH', 'Empty path segment');
-    if (s === '.' || s === '..') fail('INVALID_PATH', 'Relative segments ("." / "..") are not allowed');
+    if (s === '.' || s === '..')
+      fail('INVALID_PATH', 'Relative segments ("." / "..") are not allowed');
     if (s.length > MAX_SEGMENT_LENGTH) fail('INVALID_PATH', 'Path segment is too long');
     if (FORBIDDEN_CHARS.test(s)) fail('INVALID_PATH', `Forbidden character in "${s}"`);
     if (/[. ]$/.test(s)) fail('INVALID_PATH', `A name may not end with a dot or space: "${s}"`);
@@ -89,7 +96,11 @@ export function parseRelPath(relPath, rootNames) {
   }
   const [rootName, ...rest] = segments;
   const root = rootNames.find((r) => r.toLowerCase() === rootName.toLowerCase());
-  if (!root) fail('ROOT_NOT_ALLOWED', `Folder "${rootName}" is not an allowed root (${rootNames.join(', ')})`);
+  if (!root)
+    fail(
+      'ROOT_NOT_ALLOWED',
+      `Folder "${rootName}" is not an allowed root (${rootNames.join(', ')})`,
+    );
   return { rootName: root, rest };
 }
 
@@ -103,7 +114,8 @@ async function assertNotLink(p, label) {
     throw e;
   }
   // Node reports both symbolic links and Windows junctions as symbolic links.
-  if (st.isSymbolicLink()) fail('LINK_NOT_ALLOWED', `Links and junctions are not allowed (${label})`);
+  if (st.isSymbolicLink())
+    fail('LINK_NOT_ALLOWED', `Links and junctions are not allowed (${label})`);
   return st;
 }
 
@@ -135,7 +147,8 @@ export function createBoardFiles({
     if (!st) fail('ROOT_MISSING', `Folder "${rootName}" does not exist`);
     if (!st.isDirectory()) fail('ROOT_MISSING', `"${rootName}" is not a folder`);
     const real = await fsp.realpath(dir);
-    if (!isInside(real, base)) fail('LINK_NOT_ALLOWED', `Folder "${rootName}" resolves outside the base folder`);
+    if (!isInside(real, base))
+      fail('LINK_NOT_ALLOWED', `Folder "${rootName}" resolves outside the base folder`);
     return real;
   }
 
@@ -163,14 +176,16 @@ export function createBoardFiles({
         if (!isLast && !allowMissingDirs) fail('NOT_FOUND', 'Folder does not exist');
         continue;
       }
-      if (i < rest.length - 1 && !st.isDirectory()) fail('INVALID_PATH', 'A path component is not a folder');
+      if (i < rest.length - 1 && !st.isDirectory())
+        fail('INVALID_PATH', 'A path component is not a folder');
     }
     if (!isInside(cur, rootReal)) fail('OUTSIDE_ROOT', 'Path resolves outside the allowed folder');
     const canonical = [rootName, ...rest].join('/');
     return { abs: cur, rootReal, rootName, canonical };
   }
 
-  const protectedEntry = (canonical) => protectedList.find((p) => p.key === canonical.toLowerCase());
+  const protectedEntry = (canonical) =>
+    protectedList.find((p) => p.key === canonical.toLowerCase());
 
   /**
    * True when `abs` is the same file as a protected one, whatever spelling reached
@@ -205,15 +220,18 @@ export function createBoardFiles({
     } catch {
       fail('INVALID_CONTENT', 'Board content is not valid JSON');
     }
-    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) fail('INVALID_CONTENT', 'Board content must be a JSON object');
-    if (!SUPPORTED_FORMATS.has(doc.format)) fail('INVALID_CONTENT', 'Not an OpenShaper board document (format)');
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc))
+      fail('INVALID_CONTENT', 'Board content must be a JSON object');
+    if (!SUPPORTED_FORMATS.has(doc.format))
+      fail('INVALID_CONTENT', 'Not an OpenShaper board document (format)');
     if (!Number.isInteger(doc.version) || doc.version < 1 || doc.version > MAX_SUPPORTED_VERSION) {
       fail('INVALID_CONTENT', `Unsupported document version ${doc.version}`);
     }
     for (const k of ['outline', 'bottom', 'deck', 'crossSections']) {
       if (!Array.isArray(doc[k])) fail('INVALID_CONTENT', `Board document is missing "${k}"`);
     }
-    const model = doc.metadata && typeof doc.metadata.model === 'string' ? doc.metadata.model : null;
+    const model =
+      doc.metadata && typeof doc.metadata.model === 'string' ? doc.metadata.model : null;
     return { doc, bytes, model };
   }
 
@@ -240,7 +258,8 @@ export function createBoardFiles({
     let names = roots;
     if (folder !== undefined) {
       const parsed = parseRelPath(folder, roots);
-      if (parsed.rest.length > 0) fail('INVALID_PATH', 'folder must be one of the allowed root names');
+      if (parsed.rest.length > 0)
+        fail('INVALID_PATH', 'folder must be one of the allowed root names');
       names = [parsed.rootName];
     }
     if (typeof recursive !== 'boolean') fail('INVALID_ARGUMENT', 'recursive must be a boolean');
@@ -309,7 +328,8 @@ export function createBoardFiles({
     }
     if (!entry.protected) entry.protected = await isProtectedFile(abs);
     const prot = protectedEntry(rel);
-    if (prot && entry.sha256 && prot.sha256 && entry.sha256 !== prot.sha256) entry.protectedHashMismatch = true;
+    if (prot && entry.sha256 && prot.sha256 && entry.sha256 !== prot.sha256)
+      entry.protectedHashMismatch = true;
     return entry;
   }
 
@@ -329,23 +349,33 @@ export function createBoardFiles({
    * Write a board document. New files are created exclusively; replacing one needs
    * `overwrite: true` and the SHA-256 of the version being replaced.
    */
-  async function write(relPath, text, { overwrite = false, expectedSha256 = undefined, createDirs = false } = {}) {
+  async function write(
+    relPath,
+    text,
+    { overwrite = false, expectedSha256 = undefined, createDirs = false } = {},
+  ) {
     if (typeof overwrite !== 'boolean') fail('INVALID_ARGUMENT', 'overwrite must be a boolean');
     validateBoardText(text);
     const pre = await resolve(relPath, { allowMissingDirs: createDirs });
-    if (protectedEntry(pre.canonical)) fail('PROTECTED', `"${pre.canonical}" is protected and cannot be written`);
+    if (protectedEntry(pre.canonical))
+      fail('PROTECTED', `"${pre.canonical}" is protected and cannot be written`);
 
     const existing = await assertNotLink(pre.abs, pre.canonical);
     if (existing && !existing.isFile()) fail('NOT_A_FILE', 'Path exists and is not a file');
-    if (existing && (await isProtectedFile(pre.abs))) fail('PROTECTED', `"${pre.canonical}" is protected and cannot be written`);
+    if (existing && (await isProtectedFile(pre.abs)))
+      fail('PROTECTED', `"${pre.canonical}" is protected and cannot be written`);
     if (existing && !overwrite) {
       const cur = sha256((await readBuffer(pre.abs)).buf);
       fail('EXISTS', `File already exists: ${pre.canonical}`, { sha256: cur });
     }
-    if (!existing && overwrite) fail('NOT_FOUND', 'overwrite was requested but the file does not exist');
+    if (!existing && overwrite)
+      fail('NOT_FOUND', 'overwrite was requested but the file does not exist');
     if (overwrite) {
       if (typeof expectedSha256 !== 'string' || !/^[0-9a-f]{64}$/.test(expectedSha256)) {
-        fail('HASH_REQUIRED', 'overwrite needs expectedSha256 (64 lowercase hex characters) of the current file');
+        fail(
+          'HASH_REQUIRED',
+          'overwrite needs expectedSha256 (64 lowercase hex characters) of the current file',
+        );
       }
     }
 
@@ -356,10 +386,14 @@ export function createBoardFiles({
     // Re-resolve after any folder creation: nothing on the path may have become a link.
     const target = await resolve(relPath);
     const dirReal = await fsp.realpath(path.dirname(target.abs));
-    if (!isInside(dirReal, target.rootReal)) fail('OUTSIDE_ROOT', 'Target folder resolves outside the allowed folder');
+    if (!isInside(dirReal, target.rootReal))
+      fail('OUTSIDE_ROOT', 'Target folder resolves outside the allowed folder');
 
     const data = Buffer.from(text, 'utf8');
-    const tmp = path.join(dirReal, `.${path.basename(target.abs)}.${randomBytes(6).toString('hex')}.tmp`);
+    const tmp = path.join(
+      dirReal,
+      `.${path.basename(target.abs)}.${randomBytes(6).toString('hex')}.tmp`,
+    );
     const fh = await fsp.open(tmp, 'wx');
     try {
       await fh.writeFile(data);
@@ -373,9 +407,13 @@ export function createBoardFiles({
         // Check the hash as late as possible, then replace atomically.
         const curSt = await assertNotLink(finalAbs, target.canonical);
         if (!curSt) fail('NOT_FOUND', 'File disappeared before it could be replaced');
-        if (await isProtectedFile(finalAbs)) fail('PROTECTED', `"${target.canonical}" is protected and cannot be written`);
+        if (await isProtectedFile(finalAbs))
+          fail('PROTECTED', `"${target.canonical}" is protected and cannot be written`);
         const cur = sha256((await readBuffer(finalAbs)).buf);
-        if (cur !== expectedSha256) fail('HASH_MISMATCH', 'The file changed: its SHA-256 does not match expectedSha256', { sha256: cur });
+        if (cur !== expectedSha256)
+          fail('HASH_MISMATCH', 'The file changed: its SHA-256 does not match expectedSha256', {
+            sha256: cur,
+          });
         await fsp.rename(tmp, finalAbs);
       } else {
         try {
@@ -399,8 +437,22 @@ export function createBoardFiles({
     const back = await read(target.canonical);
     const want = sha256(data);
     if (back.sha256 !== want) fail('VERIFY_FAILED', 'Written file does not match the data sent');
-    return { path: back.path, bytes: back.bytes, sha256: back.sha256, model: back.model, overwritten: overwrite };
+    return {
+      path: back.path,
+      bytes: back.bytes,
+      sha256: back.sha256,
+      model: back.model,
+      overwritten: overwrite,
+    };
   }
 
-  return { list, read, write, resolve, validateBoardText, roots: Object.freeze([...roots]), maxBytes };
+  return {
+    list,
+    read,
+    write,
+    resolve,
+    validateBoardText,
+    roots: Object.freeze([...roots]),
+    maxBytes,
+  };
 }

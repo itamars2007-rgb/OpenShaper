@@ -18,6 +18,7 @@ import {
   serializeForSave,
 } from './claude-files';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- parsed JSON responses, read loosely in assertions
 type Json = Record<string, any>;
 
 /** The V13b "full test" document: Retro Fish plus every advanced field. */
@@ -123,7 +124,8 @@ describe('round trip (V13b advanced fields)', () => {
     delete expected.metadata.psTestTag;
     delete expected.referencePoints[2].psNote;
     // The writer always writes the `o` flag (the template omits it on one section).
-    for (const curve of ['outline', 'bottom', 'deck']) for (const k of expected[curve]) k.o ??= false;
+    for (const curve of ['outline', 'bottom', 'deck'])
+      for (const k of expected[curve]) k.o ??= false;
     for (const cs of expected.crossSections) for (const k of cs.knots) k.o ??= false;
     expectClose(saved, expected);
     expect(saved.interpolationType).toBe('sLinear');
@@ -190,7 +192,9 @@ describe('saved state and unsaved-work protection', () => {
     await loadText(retroFishJson);
     host.store.getState().setInterpolationType('sLinear');
     const before = host.store.getState().board;
-    await expect(loadText(JSON.stringify(advancedDoc()))).rejects.toMatchObject({ code: 'UNSAVED_CHANGES' });
+    await expect(loadText(JSON.stringify(advancedDoc()))).rejects.toMatchObject({
+      code: 'UNSAVED_CHANGES',
+    });
     expect(host.store.getState().board).toBe(before);
     expect(host.commits()).toBe(1);
 
@@ -212,9 +216,15 @@ describe('failures leave the open board unchanged', () => {
 
   test('invalid JSON', () => assertUnchanged(() => loadText('{not json'), 'INVALID_CONTENT'));
   test('not an OpenShaper document', () =>
-    assertUnchanged(() => loadText(JSON.stringify({ format: 'other', version: 2 })), 'INVALID_CONTENT'));
+    assertUnchanged(
+      () => loadText(JSON.stringify({ format: 'other', version: 2 })),
+      'INVALID_CONTENT',
+    ));
   test('expired before starting', () =>
-    assertUnchanged(() => loadText(retroFishJson, { expiresAt: 1000, now: () => 2000 }), 'EXPIRED'));
+    assertUnchanged(
+      () => loadText(retroFishJson, { expiresAt: 1000, now: () => 2000 }),
+      'EXPIRED',
+    ));
   test('expired while the file was being parsed', () => {
     let calls = 0;
     // First clock read is in time, the read just before committing is late.
@@ -222,10 +232,18 @@ describe('failures leave the open board unchanged', () => {
     return assertUnchanged(() => loadText(retroFishJson, { expiresAt: 2000, now }), 'EXPIRED');
   });
   test('bad arguments', async () => {
-    await assertUnchanged(() => loadDocument({ text: retroFishJson, name: 'x.json' }), 'INVALID_ARGUMENT');
+    await assertUnchanged(
+      () => loadDocument({ text: retroFishJson, name: 'x.json' }),
+      'INVALID_ARGUMENT',
+    );
     resetClaudeFilesForTest();
     await assertUnchanged(
-      () => loadDocument({ text: retroFishJson, name: 'x.board', discardUnsaved: 'yes' as unknown as boolean }),
+      () =>
+        loadDocument({
+          text: retroFishJson,
+          name: 'x.board',
+          discardUnsaved: 'yes' as unknown as boolean,
+        }),
       'INVALID_ARGUMENT',
     );
   });

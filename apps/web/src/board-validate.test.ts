@@ -19,8 +19,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { validateBoard, type ValidationReport } from './board-validate';
 
-const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const golden = (n: string): BezierBoard => parseBrd(read(`../../../docs/specs/golden/${n}.brd`)).board;
+const read = (rel: string): string =>
+  readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+const golden = (n: string): BezierBoard =>
+  parseBrd(read(`../../../docs/specs/golden/${n}.brd`)).board;
 const retroFish = (): BezierBoard => readBoardJson(read('./retro-fish.board.json')).board;
 
 const check = (r: ValidationReport, code: string) => {
@@ -28,11 +30,24 @@ const check = (r: ValidationReport, code: string) => {
   if (!c) throw new Error(`no check ${code}`);
   return c;
 };
-const mapKnots = (s: Spline, f: (k: Knot, i: number) => Knot): Spline => splineFromKnots(s.knots.map(f));
+const mapKnots = (s: Spline, f: (k: Knot, i: number) => Knot): Spline =>
+  splineFromKnots(s.knots.map(f));
 const shiftY = (s: Spline, dy: number): Spline =>
-  mapKnots(s, (k) => ({ ...k, end: vec2(k.end.x, k.end.y + dy), tangentToPrev: vec2(k.tangentToPrev.x, k.tangentToPrev.y + dy), tangentToNext: vec2(k.tangentToNext.x, k.tangentToNext.y + dy) }));
+  mapKnots(s, (k) => ({
+    ...k,
+    end: vec2(k.end.x, k.end.y + dy),
+    tangentToPrev: vec2(k.tangentToPrev.x, k.tangentToPrev.y + dy),
+    tangentToNext: vec2(k.tangentToNext.x, k.tangentToNext.y + dy),
+  }));
 const withBoard = (b: BezierBoard, patch: Partial<BezierBoard>): BezierBoard =>
-  board(patch.outline ?? b.outline, patch.bottom ?? b.bottom, patch.deck ?? b.deck, patch.crossSections ?? b.crossSections, b.interpolationType, patch.fins ?? b.fins);
+  board(
+    patch.outline ?? b.outline,
+    patch.bottom ?? b.bottom,
+    patch.deck ?? b.deck,
+    patch.crossSections ?? b.crossSections,
+    b.interpolationType,
+    patch.fins ?? b.fins,
+  );
 
 describe('validateBoard on the templates', () => {
   for (const name of ['shortboard', 'funboard', 'longboard']) {
@@ -89,18 +104,29 @@ describe('validateBoard catches broken boards', () => {
   const L = getLength(base);
 
   it('V-01: targets are checked when given', () => {
-    const ok = validateBoard(base, [], { targets: { lengthCm: L, maxWidthCm: getMaxWidth(base), centerThicknessCm: getThickness(base), volumeL: getVolume(base) / 1000 } });
+    const ok = validateBoard(base, [], {
+      targets: {
+        lengthCm: L,
+        maxWidthCm: getMaxWidth(base),
+        centerThicknessCm: getThickness(base),
+        volumeL: getVolume(base) / 1000,
+      },
+    });
     expect(check(ok, 'V-01a').status).toBe('PASS');
     expect(check(ok, 'V-01b').status).toBe('PASS');
     expect(ok.qualifications).toEqual([]);
-    const off = validateBoard(base, [], { targets: { lengthCm: L + 1, volumeL: (getVolume(base) / 1000) * 1.05 } });
+    const off = validateBoard(base, [], {
+      targets: { lengthCm: L + 1, volumeL: (getVolume(base) / 1000) * 1.05 },
+    });
     expect(check(off, 'V-01a').status).toBe('FAIL');
     expect(check(off, 'V-01b').status).toBe('FAIL');
     expect(off.geometryStatus).toBe('FAIL');
   });
 
   it('S-01: a non-finite point fails and stops the rest', () => {
-    const outline = mapKnots(base.outline, (k, i) => (i === 1 ? { ...k, end: vec2(Number.NaN, k.end.y) } : k));
+    const outline = mapKnots(base.outline, (k, i) =>
+      i === 1 ? { ...k, end: vec2(Number.NaN, k.end.y) } : k,
+    );
     const r = validateBoard(withBoard(base, { outline }));
     expect(check(r, 'S-01').status).toBe('FAIL');
     expect(r.checks).toHaveLength(1);
@@ -109,26 +135,39 @@ describe('validateBoard catches broken boards', () => {
 
   it('S-02: a bottom curve that stops short of the nose fails', () => {
     const n = base.bottom.knots.length;
-    const bottom = mapKnots(base.bottom, (k, i) => (i === n - 1 ? { ...k, end: vec2(k.end.x - 5, k.end.y) } : k));
+    const bottom = mapKnots(base.bottom, (k, i) =>
+      i === n - 1 ? { ...k, end: vec2(k.end.x - 5, k.end.y) } : k,
+    );
     expect(check(validateBoard(withBoard(base, { bottom })), 'S-02').status).toBe('FAIL');
   });
 
   it('S-03: unsorted cross-sections fail', () => {
     const cs = base.crossSections;
     const [a, b] = [cs[2]!, cs[3]!];
-    const swapped = [...cs.slice(0, 2), crossSection(b.position, a.spline), crossSection(a.position, b.spline), ...cs.slice(4)];
-    expect(check(validateBoard(withBoard(base, { crossSections: swapped })), 'S-03').status).toBe('FAIL');
+    const swapped = [
+      ...cs.slice(0, 2),
+      crossSection(b.position, a.spline),
+      crossSection(a.position, b.spline),
+      ...cs.slice(4),
+    ];
+    expect(check(validateBoard(withBoard(base, { crossSections: swapped })), 'S-03').status).toBe(
+      'FAIL',
+    );
   });
 
   it('S-04: two sections 2 mm apart warn', () => {
     const cs = [...base.crossSections];
     const extra = crossSection(cs[3]!.position + 0.2, cs[3]!.spline);
-    const r = validateBoard(withBoard(base, { crossSections: [...cs.slice(0, 4), extra, ...cs.slice(4)] }));
+    const r = validateBoard(
+      withBoard(base, { crossSections: [...cs.slice(0, 4), extra, ...cs.slice(4)] }),
+    );
     expect(check(r, 'S-04').status).toBe('WARNING');
   });
 
   it('V-02: a board lifted off z=0 fails', () => {
-    const r = validateBoard(withBoard(base, { bottom: shiftY(base.bottom, 1), deck: shiftY(base.deck, 1) }));
+    const r = validateBoard(
+      withBoard(base, { bottom: shiftY(base.bottom, 1), deck: shiftY(base.deck, 1) }),
+    );
     expect(check(r, 'V-02').status).toBe('FAIL');
   });
 
@@ -136,7 +175,9 @@ describe('validateBoard catches broken boards', () => {
     const i = 1;
     const k = base.outline.knots[i]!;
     const kinked = withHandles(k, k.tangentToPrev, vec2(k.tangentToNext.x, k.tangentToNext.y + 5));
-    const outline = mapKnots(base.outline, (x, j) => (j === i ? { ...kinked, continuous: true } : x));
+    const outline = mapKnots(base.outline, (x, j) =>
+      j === i ? { ...kinked, continuous: true } : x,
+    );
     const r = validateBoard(withBoard(base, { outline }));
     expect(check(r, 'V-03a').status).toBe('FAIL');
   });
@@ -147,7 +188,12 @@ describe('validateBoard catches broken boards', () => {
   });
 
   it('V-06: sections that no longer match the outline fail', () => {
-    const outline = mapKnots(base.outline, (k) => ({ ...k, end: vec2(k.end.x, k.end.y * 0.8), tangentToPrev: vec2(k.tangentToPrev.x, k.tangentToPrev.y * 0.8), tangentToNext: vec2(k.tangentToNext.x, k.tangentToNext.y * 0.8) }));
+    const outline = mapKnots(base.outline, (k) => ({
+      ...k,
+      end: vec2(k.end.x, k.end.y * 0.8),
+      tangentToPrev: vec2(k.tangentToPrev.x, k.tangentToPrev.y * 0.8),
+      tangentToNext: vec2(k.tangentToNext.x, k.tangentToNext.y * 0.8),
+    }));
     expect(check(validateBoard(withBoard(base, { outline })), 'V-06').status).toBe('FAIL');
   });
 

@@ -72,7 +72,12 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
     'pdf-1to1',
     'rail-bands',
   ]),
-  ...entries('board-template', '/docs/files', ['Shortboard', 'Funboard', 'Longboard', 'Retro Fish - Twin Keel']),
+  ...entries('board-template', '/docs/files', [
+    'Shortboard',
+    'Funboard',
+    'Longboard',
+    'Retro Fish - Twin Keel',
+  ]),
   // Spelled out rather than imported from the kernel on purpose: the registry is an
   // independent claim that the coverage test diffs against `RAIL_PRESETS`. Import the
   // array here and the assertion becomes `x === x`.
@@ -112,4 +117,3 @@ export const DOC_ENTRIES: readonly DocEntry[] = [
 export function documentedIds(kind: FeatureKind): Set<string> {
   return new Set(DOC_ENTRIES.filter((e) => e.kind === kind).map((e) => e.id));
 }
-

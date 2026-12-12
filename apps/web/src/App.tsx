@@ -959,26 +959,29 @@ function AppShell() {
 
     const handler = (event: Event) => {
       const detail = (event as CustomEvent).detail;
-      const template = BOARD_TEMPLATES.find(
-        t => t.name === detail.template
-      );
+      const template = BOARD_TEMPLATES.find((t) => t.name === detail.template);
 
-      if (!template || !hydrated.current) { detail.status = 'not_ready'; return; }
+      if (!template || !hydrated.current) {
+        detail.status = 'not_ready';
+        return;
+      }
 
       const current = boardStore.getState().board;
 
-      if (current && !window.confirm(
-        'Create a new ' + template.name +
-        '? Save your current board before continuing. ' +
-        'The current undo history will be cleared.'
-      )) {
+      if (
+        current &&
+        !window.confirm(
+          'Create a new ' +
+            template.name +
+            '? Save your current board before continuing. ' +
+            'The current undo history will be cleared.',
+        )
+      ) {
         detail.status = 'cancelled';
         return;
       }
 
-      detail.status = newFromTemplate(template.name)
-        ? 'loaded'
-        : 'failed';
+      detail.status = newFromTemplate(template.name) ? 'loaded' : 'failed';
     };
 
     window.addEventListener('claude-create-board', handler);
@@ -1947,6 +1950,3 @@ function AppShell() {
 export function App() {
   return <AppShell />;
 }
-
-
-

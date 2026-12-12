@@ -101,4 +101,3 @@ export const outlineInsetHalfWidthAt = (b: BezierBoard, stationX: number, dist: 
   }
   return outlineInsetPointAt(b, (lo + hi) / 2, dist).y;
 };
-

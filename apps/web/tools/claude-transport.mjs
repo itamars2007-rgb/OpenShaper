@@ -28,8 +28,7 @@ function sendCommand(action, args = {}) {
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
 
-  if (origin !== 'http://localhost:5173' &&
-      origin !== 'http://127.0.0.1:5173') {
+  if (origin !== 'http://localhost:5173' && origin !== 'http://127.0.0.1:5173') {
     res.writeHead(403);
     return res.end();
   }
@@ -59,9 +58,11 @@ const server = createServer(async (req, res) => {
       return res.end(JSON.stringify({ result }));
     } catch (error) {
       res.writeHead(500);
-      return res.end(JSON.stringify({
-        error: String(error.message)
-      }));
+      return res.end(
+        JSON.stringify({
+          error: String(error.message),
+        }),
+      );
     }
   }
 

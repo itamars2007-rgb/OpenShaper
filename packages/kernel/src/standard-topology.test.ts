@@ -5,15 +5,14 @@ import { parseBrdGeometry } from './test-support/brd-geometry';
 import { boxBoard, curvyBoard } from './test-support/synthetic-boards';
 
 const cases = [
-  ...['shortboard', 'funboard', 'longboard'].map(name => ({
+  ...['shortboard', 'funboard', 'longboard'].map((name) => ({
     name,
-    board: parseBrdGeometry(readFileSync(
-      new URL(`../../../docs/specs/golden/${name}.brd`, import.meta.url),
-      'utf8'
-    ))
+    board: parseBrdGeometry(
+      readFileSync(new URL(`../../../docs/specs/golden/${name}.brd`, import.meta.url), 'utf8'),
+    ),
   })),
   { name: 'Blunt ends', board: boxBoard() },
-  { name: 'Pointed ends', board: curvyBoard() }
+  { name: 'Pointed ends', board: curvyBoard() },
 ];
 
 describe('Standard mesh topology', () => {
@@ -21,7 +20,7 @@ describe('Standard mesh topology', () => {
     for (const face of [1.5, 0.5]) {
       it(`${name} at ${face} cm`, () => {
         const mesh = tessellateBoard(board, {
-          targetFaceSize: face
+          targetFaceSize: face,
         });
 
         const welded = new Map<string, number>();
@@ -29,27 +28,27 @@ describe('Standard mesh topology', () => {
         const p = mesh.positions;
 
         for (let i = 0; i < p.length; i += 3) {
-          const key = [p[i]!, p[i+1]!, p[i+2]!]
-            .map(v => Math.round(v * 1000))
-            .join(',');
+          const key = [p[i]!, p[i + 1]!, p[i + 2]!].map((v) => Math.round(v * 1000)).join(',');
 
-          if (!welded.has(key))
-            welded.set(key, welded.size);
+          if (!welded.has(key)) welded.set(key, welded.size);
 
           ids.push(welded.get(key)!);
         }
 
-        const edges = new Map<string, {
-          count: number;
-          balance: number;
-        }>();
+        const edges = new Map<
+          string,
+          {
+            count: number;
+            balance: number;
+          }
+        >();
 
         let degenerate = 0;
 
         for (let i = 0; i < mesh.indices.length; i += 3) {
           const a = ids[mesh.indices[i]!]!;
-          const b = ids[mesh.indices[i+1]!]!;
-          const c = ids[mesh.indices[i+2]!]!;
+          const b = ids[mesh.indices[i + 1]!]!;
+          const c = ids[mesh.indices[i + 2]!]!;
 
           if (a === b || b === c || c === a) {
             degenerate++;
@@ -57,11 +56,14 @@ describe('Standard mesh topology', () => {
           }
 
           for (const [u, v] of [
-            [a,b], [b,c], [c,a]
+            [a, b],
+            [b, c],
+            [c, a],
           ] as const) {
             const key = u < v ? `${u}:${v}` : `${v}:${u}`;
             const e = edges.get(key) ?? {
-              count: 0, balance: 0
+              count: 0,
+              balance: 0,
             };
 
             e.count++;
@@ -76,11 +78,9 @@ describe('Standard mesh topology', () => {
           name,
           face,
           degenerate,
-          boundaryEdges: values.filter(e => e.count === 1).length,
-          nonManifoldEdges: values.filter(e => e.count > 2).length,
-          inconsistentEdges: values.filter(
-            e => e.count === 2 && e.balance !== 0
-          ).length
+          boundaryEdges: values.filter((e) => e.count === 1).length,
+          nonManifoldEdges: values.filter((e) => e.count > 2).length,
+          inconsistentEdges: values.filter((e) => e.count === 2 && e.balance !== 0).length,
         };
 
         console.log(JSON.stringify(report));

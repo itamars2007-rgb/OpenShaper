@@ -353,10 +353,8 @@ export const notchClipRange = (
 
     for (let k = 0; k < 40; k++) {
       const mid = (lo + hi) / 2;
-      if (loftPoint(section, mid).x < cut)
-        lo = mid;
-      else
-        hi = mid;
+      if (loftPoint(section, mid).x < cut) lo = mid;
+      else hi = mid;
     }
 
     start = (lo + hi) / 2;
@@ -366,10 +364,8 @@ export const notchClipRange = (
 
     for (let k = 0; k < 40; k++) {
       const mid = (lo + hi) / 2;
-      if (loftPoint(section, mid).x > cut)
-        lo = mid;
-      else
-        hi = mid;
+      if (loftPoint(section, mid).x > cut) lo = mid;
+      else hi = mid;
     }
 
     end = (lo + hi) / 2;
@@ -601,6 +597,3 @@ const orientOutward = (
     indices[t + 2] = swap;
   }
 };
-
-
-

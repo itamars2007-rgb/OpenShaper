@@ -542,7 +542,10 @@ export const buildFinBladeMesh = (fin: ResolvedFin): BoardMesh => {
     if (flip) indices.push(a, c, b);
     else indices.push(a, b, c);
   };
-  for (const [j, flip] of [[0, false], [top, true]] as const) {
+  for (const [j, flip] of [
+    [0, false],
+    [top, true],
+  ] as const) {
     const o = outer[j]!;
     const n = inner[j]!;
     for (let k = 0; k < FIN_CHORD_SAMPLES - 1; k++) {
@@ -556,10 +559,18 @@ export const buildFinBladeMesh = (fin: ResolvedFin): BoardMesh => {
   // and inward on others. Orient the closed solid outward: positive signed volume.
   let volume6 = 0;
   for (let t = 0; t < indices.length; t += 3) {
-    const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3;
-    const ax = positions[a]!, ay = positions[a + 1]!, az = positions[a + 2]!;
-    const bx = positions[b]!, by = positions[b + 1]!, bz = positions[b + 2]!;
-    const cx = positions[c]!, cy = positions[c + 1]!, cz = positions[c + 2]!;
+    const a = indices[t]! * 3,
+      b = indices[t + 1]! * 3,
+      c = indices[t + 2]! * 3;
+    const ax = positions[a]!,
+      ay = positions[a + 1]!,
+      az = positions[a + 2]!;
+    const bx = positions[b]!,
+      by = positions[b + 1]!,
+      bz = positions[b + 2]!;
+    const cx = positions[c]!,
+      cy = positions[c + 1]!,
+      cz = positions[c + 2]!;
     volume6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
   }
   if (volume6 < 0)

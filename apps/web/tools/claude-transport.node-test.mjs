@@ -25,7 +25,11 @@ const freePort = () =>
   });
 
 const post = (url, body) =>
-  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(body) });
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: JSON.stringify(body),
+  });
 
 async function nextCommand() {
   for (let i = 0; i < 50; i++) {
@@ -65,7 +69,10 @@ test('commands carry a deadline well before the relay timeout', async () => {
   assert.equal(cmd.action, 'get_board');
   assert.equal(typeof cmd.expiresAt, 'number');
   // 15 s timeout minus a 3 s margin.
-  assert.ok(cmd.expiresAt >= t0 + 11000 && cmd.expiresAt <= Date.now() + 12000, `expiresAt ${cmd.expiresAt - t0} ms`);
+  assert.ok(
+    cmd.expiresAt >= t0 + 11000 && cmd.expiresAt <= Date.now() + 12000,
+    `expiresAt ${cmd.expiresAt - t0} ms`,
+  );
   await post(`${base}/result`, { id: cmd.id, result: { ok: 1 } });
   const res = await pending;
   assert.deepEqual(await res.json(), { result: { ok: 1 } });

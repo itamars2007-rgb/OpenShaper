@@ -15,10 +15,27 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ORIGINAL_TOOLS = [
-  'add_cross_section', 'apply_rail', 'create_board', 'delete_cross_section', 'get_board',
-  'get_cross_sections', 'get_curve', 'get_fins', 'get_geometry', 'get_rail_presets',
-  'get_templates', 'move_cross_section', 'redo', 'replace_curve', 'resize_board',
-  'set_fin_setup', 'set_fin_symmetry', 'set_fin_system', 'set_target_volume', 'undo', 'update_fin',
+  'add_cross_section',
+  'apply_rail',
+  'create_board',
+  'delete_cross_section',
+  'get_board',
+  'get_cross_sections',
+  'get_curve',
+  'get_fins',
+  'get_geometry',
+  'get_rail_presets',
+  'get_templates',
+  'move_cross_section',
+  'redo',
+  'replace_curve',
+  'resize_board',
+  'set_fin_setup',
+  'set_fin_symmetry',
+  'set_fin_system',
+  'set_target_volume',
+  'undo',
+  'update_fin',
 ];
 
 let tmp;
@@ -26,10 +43,19 @@ let client;
 
 before(async () => {
   tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ps-mcp-'));
-  for (const r of ['Board-Library', 'Validation', 'Projects', 'Exports']) await fsp.mkdir(path.join(tmp, r));
+  for (const r of ['Board-Library', 'Validation', 'Projects', 'Exports'])
+    await fsp.mkdir(path.join(tmp, r));
   await fsp.writeFile(
     path.join(tmp, 'Projects', 'a.board'),
-    JSON.stringify({ format: 'openshaper', version: 2, outline: [], bottom: [], deck: [], crossSections: [], metadata: { model: 'A' } }),
+    JSON.stringify({
+      format: 'openshaper',
+      version: 2,
+      outline: [],
+      bottom: [],
+      deck: [],
+      crossSections: [],
+      metadata: { model: 'A' },
+    }),
   );
   client = new Client({ name: 'test', version: '0.0.0' });
   await client.connect(
@@ -52,7 +78,15 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
   const names = tools.map((t) => t.name);
   for (const n of ORIGINAL_TOOLS) assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(ORIGINAL_TOOLS.length, 21);
-  for (const n of ['list_saved_boards', 'save_board', 'load_board', 'get_board_metrics', 'validate_board', 'edit_board_curves']) assert.ok(names.includes(n), `missing ${n}`);
+  for (const n of [
+    'list_saved_boards',
+    'save_board',
+    'load_board',
+    'get_board_metrics',
+    'validate_board',
+    'edit_board_curves',
+  ])
+    assert.ok(names.includes(n), `missing ${n}`);
   assert.equal(names.length, 27);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
@@ -61,12 +95,18 @@ test('list_saved_boards works without the app running', async () => {
   const r = await client.callTool({ name: 'list_saved_boards', arguments: {} });
   assert.ok(!r.isError, r.content?.[0]?.text);
   const body = JSON.parse(r.content[0].text);
-  assert.deepEqual(body.files.map((f) => f.path), ['Projects/a.board']);
+  assert.deepEqual(
+    body.files.map((f) => f.path),
+    ['Projects/a.board'],
+  );
   assert.equal(body.files[0].model, 'A');
 });
 
 test('list_saved_boards refuses a folder outside the allowed roots', async () => {
-  const r = await client.callTool({ name: 'list_saved_boards', arguments: { folder: 'Knowledge' } });
+  const r = await client.callTool({
+    name: 'list_saved_boards',
+    arguments: { folder: 'Knowledge' },
+  });
   assert.ok(r.isError);
   assert.equal(JSON.parse(r.content[0].text).error, 'ROOT_NOT_ALLOWED');
 });
@@ -78,7 +118,10 @@ test('unknown tools are still rejected', async () => {
 });
 
 test('save_board and load_board fail cleanly when the app is not reachable, writing nothing', async () => {
-  const s = await client.callTool({ name: 'save_board', arguments: { path: 'Projects/new.board' } });
+  const s = await client.callTool({
+    name: 'save_board',
+    arguments: { path: 'Projects/new.board' },
+  });
   assert.ok(s.isError);
   assert.equal(JSON.parse(s.content[0].text).error, 'NO_RESPONSE');
   await assert.rejects(fsp.stat(path.join(tmp, 'Projects', 'new.board')), { code: 'ENOENT' });
@@ -107,7 +150,13 @@ test('validate_board is declared read-only with optional targets, and fails clea
   const def = tools.find((t) => t.name === 'validate_board');
   assert.equal(def.inputSchema.additionalProperties, false);
   assert.equal(def.inputSchema.required, undefined);
-  assert.deepEqual(Object.keys(def.inputSchema.properties.targets.properties).sort(), ['centerThicknessCm', 'lengthCm', 'maxWidthCm', 'volumeL', 'volumeToleranceL']);
+  assert.deepEqual(Object.keys(def.inputSchema.properties.targets.properties).sort(), [
+    'centerThicknessCm',
+    'lengthCm',
+    'maxWidthCm',
+    'volumeL',
+    'volumeToleranceL',
+  ]);
   assert.match(def.description, /read-only/);
   assert.match(def.description, /NOT_RUN/);
   const r = await client.callTool({ name: 'validate_board', arguments: {} });
@@ -123,16 +172,25 @@ test('edit_board_curves: operations required (1..50), replace_curve schema reuse
   const ops = def.inputSchema.properties.operations;
   assert.equal(ops.minItems, 1);
   assert.equal(ops.maxItems, 50);
-  assert.deepEqual(ops.items.properties.op.enum, ['replace_curve', 'add_cross_section', 'move_cross_section', 'delete_cross_section']);
+  assert.deepEqual(ops.items.properties.op.enum, [
+    'replace_curve',
+    'add_cross_section',
+    'move_cross_section',
+    'delete_cross_section',
+  ]);
   assert.deepEqual(ops.items.properties.target, rc.inputSchema.properties.target);
   assert.deepEqual(ops.items.properties.spline, rc.inputSchema.properties.spline);
-  for (const f of ['expectedRevisions', 'dryRun', 'targets']) assert.ok(def.inputSchema.properties[f], f);
+  for (const f of ['expectedRevisions', 'dryRun', 'targets'])
+    assert.ok(def.inputSchema.properties[f], f);
   assert.doesNotMatch(JSON.stringify(def.inputSchema), /\$ref|\$defs/);
   assert.match(def.description, /FINAL_STATE_INVALID/);
 });
 
 test('edit_board_curves fails cleanly without the app', async () => {
-  const r = await client.callTool({ name: 'edit_board_curves', arguments: { operations: [{ op: 'add_cross_section', position: 50 }] } });
+  const r = await client.callTool({
+    name: 'edit_board_curves',
+    arguments: { operations: [{ op: 'add_cross_section', position: 50 }] },
+  });
   assert.ok(r.isError);
 });
 
@@ -143,9 +201,18 @@ test('replace_curve: the original call shape is still valid, and the new fields 
   const item = def.inputSchema.properties.spline.properties.knots.items;
   // Nothing per knot is required any more: the original four fields are optional, not removed.
   assert.equal(item.required, undefined);
-  for (const f of ['end', 'tangentToPrev', 'tangentToNext', 'continuous', 'source', 'other', 'lock'])
+  for (const f of [
+    'end',
+    'tangentToPrev',
+    'tangentToNext',
+    'continuous',
+    'source',
+    'other',
+    'lock',
+  ])
     assert.ok(item.properties[f], `knot field ${f}`);
-  for (const f of ['expectedRevision', 'dryRun', 'allowInvalidResult']) assert.ok(def.inputSchema.properties[f], f);
+  for (const f of ['expectedRevision', 'dryRun', 'allowInvalidResult'])
+    assert.ok(def.inputSchema.properties[f], f);
   assert.doesNotMatch(JSON.stringify(def.inputSchema), /\$ref|\$defs/);
   const get = tools.find((t) => t.name === 'get_curve');
   assert.match(get.description, /revision/);

@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { board, crossSection, knot, splineFromKnots, vec2, type BezierBoard } from '@openshaper/kernel';
+import {
+  board,
+  crossSection,
+  knot,
+  splineFromKnots,
+  vec2,
+  type BezierBoard,
+} from '@openshaper/kernel';
 import { describe, expect, it } from 'vitest';
 import { createBoardStore } from './board-store';
 
 const k = (ex: number, ey: number) => knot(vec2(ex, ey), vec2(ex - 5, ey), vec2(ex + 5, ey));
-const prof = splineFromKnots([knot(vec2(0, 5), vec2(0, 5), vec2(10, 5)), knot(vec2(10, 8), vec2(10, 6), vec2(10, 8))]);
+const prof = splineFromKnots([
+  knot(vec2(0, 5), vec2(0, 5), vec2(10, 5)),
+  knot(vec2(10, 8), vec2(10, 6), vec2(10, 8)),
+]);
 const makeBoard = (deckY = 11, sections = [0, 50, 100]): BezierBoard =>
   board(
     splineFromKnots([k(0, 0), k(50, 20), k(100, 0)]),
@@ -24,7 +34,9 @@ describe('commitExternalEdit', () => {
     const store = loaded();
     const before = store.getState().board!;
     const next = makeBoard(13);
-    expect(store.getState().commitExternalEdit(next, [], 'Claude: Edit curves (2 operations)')).toBe(true);
+    expect(
+      store.getState().commitExternalEdit(next, [], 'Claude: Edit curves (2 operations)'),
+    ).toBe(true);
     const s = store.getState();
     expect(s.board).toBe(next); // no adjust pass ran on it
     expect(s.past).toHaveLength(1);
@@ -55,14 +67,17 @@ describe('commitExternalEdit', () => {
 
   it('keeps the history within its 200-step limit', () => {
     const store = loaded();
-    for (let i = 0; i < 205; i++) store.getState().commitExternalEdit(makeBoard(11 + (i % 2) + 0.001 * i), [], `E${i}`);
+    for (let i = 0; i < 205; i++)
+      store.getState().commitExternalEdit(makeBoard(11 + (i % 2) + 0.001 * i), [], `E${i}`);
     expect(store.getState().past).toHaveLength(200);
     expect(store.getState().past[199]!.label).toBe('E204');
   });
 
   it('carries the reference points into the same step', () => {
     const store = loaded();
-    const refs = [{ id: 'r1', x: 10, y: 2, view: 'outline' }] as unknown as Parameters<ReturnType<typeof store.getState>['commitExternalEdit']>[1];
+    const refs = [{ id: 'r1', x: 10, y: 2, view: 'outline' }] as unknown as Parameters<
+      ReturnType<typeof store.getState>['commitExternalEdit']
+    >[1];
     store.getState().commitExternalEdit(makeBoard(12), refs, 'A');
     expect(store.getState().refPoints).toBe(refs);
     store.getState().undo();

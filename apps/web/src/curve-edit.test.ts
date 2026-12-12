@@ -21,7 +21,12 @@ import {
 const wire = (s: Spline): KnotInput[] => JSON.parse(JSON.stringify(s.knots));
 /** The original call shape: end, both handles, continuous — nothing else. */
 const legacy = (s: Spline): KnotInput[] =>
-  s.knots.map((k) => ({ end: k.end, tangentToPrev: k.tangentToPrev, tangentToNext: k.tangentToNext, continuous: k.continuous }));
+  s.knots.map((k) => ({
+    end: k.end,
+    tangentToPrev: k.tangentToPrev,
+    tangentToNext: k.tangentToNext,
+    continuous: k.continuous,
+  }));
 const explicit = (s: Spline): KnotInput[] => s.knots.map((_, i) => ({ source: i }));
 
 const OUTLINE: SplineTarget = { kind: 'outline' };
@@ -51,7 +56,10 @@ const snapshot = (store: ReturnType<typeof createBoardStore>) => {
   return { board: s.board, past: s.past, future: s.future, json: JSON.stringify(s.board) };
 };
 
-function expectUnchanged(store: ReturnType<typeof createBoardStore>, before: ReturnType<typeof snapshot>) {
+function expectUnchanged(
+  store: ReturnType<typeof createBoardStore>,
+  before: ReturnType<typeof snapshot>,
+) {
   const s = store.getState();
   expect(s.board).toBe(before.board);
   expect(s.past).toBe(before.past);
@@ -101,7 +109,10 @@ describe('found in the live MCP test (stage D)', () => {
     doc.deck[1].l = { n: [0.9996414556783738, 0.026776110419956443] };
     const store = storeWith(readBoardJson(JSON.stringify(doc)).board);
     const before = snapshot(store);
-    const r = applyCurveReplacement(store, { target: DECK, spline: { knots: wire(before.board!.deck) } });
+    const r = applyCurveReplacement(store, {
+      target: DECK,
+      spline: { knots: wire(before.board!.deck) },
+    });
     expect(r.changed).toBe(false);
     expectUnchanged(store, before);
   });
@@ -110,8 +121,17 @@ describe('found in the live MCP test (stage D)', () => {
     const store = storeWith(readBoardJson(retroFishJson).board);
     const before = snapshot(store);
     const knots = explicit(before.board!.outline);
-    knots[3] = { source: 3, end: { x: before.board!.outline.knots[3]!.end.x + 0.5, y: before.board!.outline.knots[3]!.end.y } };
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }), 'INVALID_SHAPE');
+    knots[3] = {
+      source: 3,
+      end: {
+        x: before.board!.outline.knots[3]!.end.x + 0.5,
+        y: before.board!.outline.knots[3]!.end.y,
+      },
+    };
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }),
+      'INVALID_SHAPE',
+    );
     expectUnchanged(store, before);
   });
 
@@ -119,7 +139,10 @@ describe('found in the live MCP test (stage D)', () => {
     for (const t of BOARD_TEMPLATES) {
       const b = storeWith(loadBoardTemplate(t)).getState().board!;
       for (const target of [OUTLINE, BOTTOM, DECK]) {
-        const r = applyCurveReplacement(storeWith(b), { target, spline: { knots: wire(getTargetSpline(b, target)) } });
+        const r = applyCurveReplacement(storeWith(b), {
+          target,
+          spline: { knots: wire(getTargetSpline(b, target)) },
+        });
         expect(r.warnings, `${t.name} ${target.kind}`).toEqual([]);
       }
     }
@@ -133,7 +156,8 @@ describe('attributes are kept unless the caller changes them', () => {
     const knots = legacy(cur);
     // Knot 3 has no lock or flag: widen it 0.05 cm with its handles (it sits on the nose wall,
     // so moving it forward would put it ahead of the nose tip — a shape violation).
-    for (const p of ['end', 'tangentToPrev', 'tangentToNext'] as const) knots[3]![p] = { x: knots[3]![p]!.x, y: knots[3]![p]!.y + 0.05 };
+    for (const p of ['end', 'tangentToPrev', 'tangentToNext'] as const)
+      knots[3]![p] = { x: knots[3]![p]!.x, y: knots[3]![p]!.y + 0.05 };
     const r = applyCurveReplacement(store, { target: OUTLINE, spline: { knots } });
     expect(r.changed).toBe(true);
     const out = store.getState().board!.outline.knots;
@@ -148,7 +172,11 @@ describe('attributes are kept unless the caller changes them', () => {
   test('legacy knots drop no flags: continuous may be omitted and is inherited', () => {
     const store = storeWith(advancedFish());
     const cur = store.getState().board!.deck;
-    const knots = wire(cur).map((k) => ({ end: k.end, tangentToPrev: k.tangentToPrev, tangentToNext: k.tangentToNext }));
+    const knots = wire(cur).map((k) => ({
+      end: k.end,
+      tangentToPrev: k.tangentToPrev,
+      tangentToNext: k.tangentToNext,
+    }));
     knots[1]!.end = { x: knots[1]!.end!.x, y: knots[1]!.end!.y }; // unchanged
     const r = applyCurveReplacement(store, { target: DECK, spline: { knots } });
     expect(r.changed).toBe(false);
@@ -166,8 +194,14 @@ describe('attributes are kept unless the caller changes them', () => {
     expect(k.lock).toEqual(cur.knots[2]!.lock);
     expect(k.continuous).toBe(cur.knots[2]!.continuous);
     // The handles travelled with the point.
-    expect(k.tangentToPrev.x - k.end.x).toBeCloseTo(cur.knots[2]!.tangentToPrev.x - cur.knots[2]!.end.x, 12);
-    expect(k.tangentToNext.y - k.end.y).toBeCloseTo(cur.knots[2]!.tangentToNext.y - cur.knots[2]!.end.y, 12);
+    expect(k.tangentToPrev.x - k.end.x).toBeCloseTo(
+      cur.knots[2]!.tangentToPrev.x - cur.knots[2]!.end.x,
+      12,
+    );
+    expect(k.tangentToNext.y - k.end.y).toBeCloseTo(
+      cur.knots[2]!.tangentToNext.y - cur.knots[2]!.end.y,
+      12,
+    );
     // Every other knot is untouched.
     store.getState().board!.outline.knots.forEach((o, i) => {
       if (i !== 2) expect(o).toEqual(cur.knots[i]);
@@ -201,8 +235,14 @@ describe('ambiguous matching is refused, never guessed', () => {
     const before = snapshot(store);
     const knots = legacy(before.board!.outline);
     knots[2]!.end = { x: knots[2]!.end!.x + 0.3, y: knots[2]!.end!.y };
-    const e = expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }), 'MATCH_AMBIGUOUS');
-    expect(e.details).toMatchObject({ unmatchedNewKnots: [2], oldKnotsWithLockOrOther: [{ index: 2, other: true, locked: true }] });
+    const e = expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }),
+      'MATCH_AMBIGUOUS',
+    );
+    expect(e.details).toMatchObject({
+      unmatchedNewKnots: [2],
+      oldKnotsWithLockOrOther: [{ index: 2, other: true, locked: true }],
+    });
     expectUnchanged(store, before);
   });
 
@@ -231,8 +271,14 @@ describe('ambiguous matching is refused, never guessed', () => {
     const store = storeWith(readBoardJson(retroFishJson).board);
     const knots = legacy(store.getState().board!.bottom);
     knots[1]!.end = { x: knots[1]!.end!.x, y: knots[1]!.end!.y + 0.05 };
-    knots[1]!.tangentToPrev = { x: knots[1]!.tangentToPrev!.x, y: knots[1]!.tangentToPrev!.y + 0.05 };
-    knots[1]!.tangentToNext = { x: knots[1]!.tangentToNext!.x, y: knots[1]!.tangentToNext!.y + 0.05 };
+    knots[1]!.tangentToPrev = {
+      x: knots[1]!.tangentToPrev!.x,
+      y: knots[1]!.tangentToPrev!.y + 0.05,
+    };
+    knots[1]!.tangentToNext = {
+      x: knots[1]!.tangentToNext!.x,
+      y: knots[1]!.tangentToNext!.y + 0.05,
+    };
     const r = applyCurveReplacement(store, { target: BOTTOM, spline: { knots } });
     expect(r.changed).toBe(true);
   });
@@ -240,10 +286,17 @@ describe('ambiguous matching is refused, never guessed', () => {
   test('two old knots at one position cannot be told apart', () => {
     const fish = advancedFish();
     const k = fish.outline.knots;
-    const dup: Knot[] = [...k.slice(0, 3), { ...k[2]!, other: false, lock: undefined } as Knot, ...k.slice(3)];
+    const dup: Knot[] = [
+      ...k.slice(0, 3),
+      { ...k[2]!, other: false, lock: undefined } as Knot,
+      ...k.slice(3),
+    ];
     // Plan directly: a curve with a doubled knot.
     const spline = { ...fish.outline, knots: dup };
-    expectCode(() => planCurveReplacement(spline as Spline, 'outline', { knots: legacy(spline as Spline) }), 'MATCH_AMBIGUOUS');
+    expectCode(
+      () => planCurveReplacement(spline as Spline, 'outline', { knots: legacy(spline as Spline) }),
+      'MATCH_AMBIGUOUS',
+    );
   });
 
   test('mixing sources and no sources, duplicates and reordering are refused', () => {
@@ -252,22 +305,44 @@ describe('ambiguous matching is refused, never guessed', () => {
     const cur = before.board!.outline;
     const mixed: KnotInput[] = legacy(cur);
     mixed[0]!.source = 0;
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: mixed } }), 'MATCH_PARTIAL');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: mixed } }),
+      'MATCH_PARTIAL',
+    );
     const dup = explicit(cur);
     dup[3] = { source: 2 };
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: dup } }), 'DUPLICATE_SOURCE');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: dup } }),
+      'DUPLICATE_SOURCE',
+    );
     const swapped = explicit(cur);
     [swapped[2], swapped[3]] = [swapped[3]!, swapped[2]!];
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: swapped } }), 'ORDER');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: swapped } }),
+      'ORDER',
+    );
     const bad = explicit(cur);
     bad[1] = { source: 99 };
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: bad } }), 'INVALID_SOURCE');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: bad } }),
+      'INVALID_SOURCE',
+    );
     const newWithoutPoints = explicit(cur);
     newWithoutPoints.splice(2, 0, { source: 'new' });
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: newWithoutPoints } }), 'INVALID_POINT');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: newWithoutPoints } }),
+      'INVALID_POINT',
+    );
     const unknownField = wire(cur) as Record<string, unknown>[];
     unknownField[0]!.weight = 1;
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: unknownField as KnotInput[] } }), 'INVALID_KNOT');
+    expectCode(
+      () =>
+        applyCurveReplacement(store, {
+          target: OUTLINE,
+          spline: { knots: unknownField as KnotInput[] },
+        }),
+      'INVALID_KNOT',
+    );
     expectUnchanged(store, before);
   });
 });
@@ -280,7 +355,10 @@ describe('locks are enforced', () => {
     const knots = explicit(cur);
     const k = cur.knots[1]!;
     knots[1] = { source: 1, tangentToNext: { x: k.tangentToNext.x, y: k.tangentToNext.y + 1 } };
-    const e = expectCode(() => applyCurveReplacement(store, { target: BOTTOM, spline: { knots } }), 'LOCK_CONFLICT');
+    const e = expectCode(
+      () => applyCurveReplacement(store, { target: BOTTOM, spline: { knots } }),
+      'LOCK_CONFLICT',
+    );
     expect(e.details).toMatchObject([{ knot: 1, handles: ['next'] }]);
     expectUnchanged(store, before);
   });
@@ -290,7 +368,10 @@ describe('locks are enforced', () => {
     const cur = store.getState().board!.bottom;
     const k = cur.knots[1]!;
     const knots = explicit(cur);
-    knots[1] = { source: 1, tangentToNext: { x: k.end.x + 2 * (k.tangentToNext.x - k.end.x), y: k.tangentToNext.y } };
+    knots[1] = {
+      source: 1,
+      tangentToNext: { x: k.end.x + 2 * (k.tangentToNext.x - k.end.x), y: k.tangentToNext.y },
+    };
     const r = applyCurveReplacement(store, { target: BOTTOM, spline: { knots } });
     expect(r.changed).toBe(true);
     expect(lockConflicts(store.getState().board!.bottom.knots[1]!)).toEqual([]);
@@ -305,9 +386,15 @@ describe('locks are enforced', () => {
     const store = storeWith(advancedFish());
     const knots = explicit(store.getState().board!.outline);
     knots[2] = { source: 2, lock: { prev: { x: 0, y: 0 } } };
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }), 'INVALID_LOCK');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }),
+      'INVALID_LOCK',
+    );
     knots[2] = { source: 2, lock: {} };
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }), 'INVALID_LOCK');
+    expectCode(
+      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots } }),
+      'INVALID_LOCK',
+    );
   });
 });
 
@@ -320,7 +407,12 @@ describe('adding and removing knots', () => {
     const mid = { x: (a.end.x + b.end.x) / 2, y: (a.end.y + b.end.y) / 2 + 0.2 };
     const knots: KnotInput[] = [
       ...explicit(cur).slice(0, 3),
-      { source: 'new', end: mid, tangentToPrev: { x: mid.x - 3, y: mid.y }, tangentToNext: { x: mid.x + 3, y: mid.y } },
+      {
+        source: 'new',
+        end: mid,
+        tangentToPrev: { x: mid.x - 3, y: mid.y },
+        tangentToNext: { x: mid.x + 3, y: mid.y },
+      },
       ...explicit(cur).slice(3),
     ];
     const r = applyCurveReplacement(store, { target: OUTLINE, spline: { knots } });
@@ -351,11 +443,20 @@ describe('adding and removing knots', () => {
   test('too few knots, and a curve whose points go backwards, are refused', () => {
     const store = storeWith(advancedFish());
     const before = snapshot(store);
-    expectCode(() => applyCurveReplacement(store, { target: DECK, spline: { knots: [{ source: 0 }] } }), 'INVALID_SPLINE');
+    expectCode(
+      () => applyCurveReplacement(store, { target: DECK, spline: { knots: [{ source: 0 }] } }),
+      'INVALID_SPLINE',
+    );
     const cur = before.board!.bottom;
     const knots = explicit(cur);
-    knots[1] = { source: 1, end: { x: cur.knots[cur.knots.length - 1]!.end.x + 5, y: cur.knots[1]!.end.y } };
-    expectCode(() => applyCurveReplacement(store, { target: BOTTOM, spline: { knots } }), 'INVALID_SHAPE');
+    knots[1] = {
+      source: 1,
+      end: { x: cur.knots[cur.knots.length - 1]!.end.x + 5, y: cur.knots[1]!.end.y },
+    };
+    expectCode(
+      () => applyCurveReplacement(store, { target: BOTTOM, spline: { knots } }),
+      'INVALID_SHAPE',
+    );
     expectUnchanged(store, before);
   });
 });
@@ -378,7 +479,9 @@ describe('cross-sections', () => {
       if (i !== 3) expect(c.spline.knots).toEqual(before.crossSections[i]!.spline.knots);
     });
     // The section's own lock and flag survive.
-    expect(after.crossSections[3]!.spline.knots[2]!.lock).toEqual(before.crossSections[3]!.spline.knots[2]!.lock);
+    expect(after.crossSections[3]!.spline.knots[2]!.lock).toEqual(
+      before.crossSections[3]!.spline.knots[2]!.lock,
+    );
     expect(after.crossSections[3]!.spline.knots[2]!.other).toBe(true);
     expect(r.alsoChanged.filter((n) => n.startsWith('crossSection'))).toEqual([]);
   });
@@ -388,7 +491,11 @@ describe('cross-sections', () => {
     const n = store.getState().board!.crossSections.length;
     for (const index of [0, n - 1, n, -1, 1.5])
       expectCode(
-        () => applyCurveReplacement(store, { target: { kind: 'crossSection', index }, spline: { knots: [] } }),
+        () =>
+          applyCurveReplacement(store, {
+            target: { kind: 'crossSection', index },
+            spline: { knots: [] },
+          }),
         'INVALID_TARGET',
       );
   });
@@ -402,11 +509,15 @@ describe('cross-sections', () => {
     knots[2] = { source: 2, end: { x: k.end.x, y: k.end.y + 0.3 } };
     const r = applyCurveReplacement(store, { target: DECK, spline: { knots } });
     const after = store.getState().board!;
-    expect(after.crossSections.map((c) => c.position)).toEqual(before.crossSections.map((c) => c.position));
+    expect(after.crossSections.map((c) => c.position)).toEqual(
+      before.crossSections.map((c) => c.position),
+    );
     expect(r.alsoChanged).not.toContain('crossSection count');
     expect(getVolume(after)).toBeGreaterThan(getVolume(before));
     // Every section's lock and flag survive the slaving pass.
-    expect(after.crossSections[3]!.spline.knots[2]!.lock).toEqual(before.crossSections[3]!.spline.knots[2]!.lock);
+    expect(after.crossSections[3]!.spline.knots[2]!.lock).toEqual(
+      before.crossSections[3]!.spline.knots[2]!.lock,
+    );
   });
 });
 
@@ -424,7 +535,10 @@ describe('failure, dry run, revision, undo', () => {
     expect(store.getState().board).toBe(before.board);
     expect(JSON.stringify(store.getState().board)).toBe(before.json);
     store.getState().redo();
-    expect(store.getState().board!.outline.knots[3]!.end.y).toBeCloseTo(cur.knots[3]!.end.y + 0.4, 12);
+    expect(store.getState().board!.outline.knots[3]!.end.y).toBeCloseTo(
+      cur.knots[3]!.end.y + 0.4,
+      12,
+    );
   });
 
   test('dry run reports without changing board or history', () => {
@@ -445,11 +559,20 @@ describe('failure, dry run, revision, undo', () => {
     const rev = describeCurve(before.board!, OUTLINE).revision;
     expect(rev).toBe(curveRevision(before.board!.outline));
     expectCode(
-      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: explicit(before.board!.outline) }, expectedRevision: 'x' + rev }),
+      () =>
+        applyCurveReplacement(store, {
+          target: OUTLINE,
+          spline: { knots: explicit(before.board!.outline) },
+          expectedRevision: 'x' + rev,
+        }),
       'STALE',
     );
     expectUnchanged(store, before);
-    const r = applyCurveReplacement(store, { target: OUTLINE, spline: { knots: explicit(before.board!.outline) }, expectedRevision: rev });
+    const r = applyCurveReplacement(store, {
+      target: OUTLINE,
+      spline: { knots: explicit(before.board!.outline) },
+      expectedRevision: rev,
+    });
     expect(r.changed).toBe(false);
   });
 
@@ -475,13 +598,21 @@ describe('failure, dry run, revision, undo', () => {
       replaceSpline: (t, s) => {
         real(t, s);
         const b = store.getState().board!;
-        store.setState({ board: { ...b, deck: { ...b.deck, knots: b.deck.knots.map((k) => ({ ...k, end: { x: NaN, y: 0 } })) } } });
+        store.setState({
+          board: {
+            ...b,
+            deck: { ...b.deck, knots: b.deck.knots.map((k) => ({ ...k, end: { x: NaN, y: 0 } })) },
+          },
+        });
       },
     });
     const cur = getTargetSpline(before.board!, target);
     const knots = explicit(cur);
     knots[1] = { source: 1, end: { x: cur.knots[1]!.end.x, y: cur.knots[1]!.end.y + 0.1 } };
-    expectCode(() => applyCurveReplacement(store, { target, spline: { knots } }), 'POST_CHECK_FAILED');
+    expectCode(
+      () => applyCurveReplacement(store, { target, spline: { knots } }),
+      'POST_CHECK_FAILED',
+    );
     store.setState({ replaceSpline: real });
     expectUnchanged(store, before);
   });
@@ -490,19 +621,31 @@ describe('failure, dry run, revision, undo', () => {
     const store = storeWith(advancedFish());
     store.getState().beginEdit('drag');
     const before = snapshot(store);
-    expectCode(() => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: explicit(before.board!.outline) } }), 'BUSY');
+    expectCode(
+      () =>
+        applyCurveReplacement(store, {
+          target: OUTLINE,
+          spline: { knots: explicit(before.board!.outline) },
+        }),
+      'BUSY',
+    );
     expectUnchanged(store, before);
   });
 
   test('no board', () => {
-    expectCode(() => applyCurveReplacement(createBoardStore(), { target: OUTLINE, spline: { knots: [] } }), 'NO_BOARD');
+    expectCode(
+      () => applyCurveReplacement(createBoardStore(), { target: OUTLINE, spline: { knots: [] } }),
+      'NO_BOARD',
+    );
   });
 });
 
 describe('V13: geometry reconstruction through replace_curve', () => {
   test('a Shortboard rebuilt into the Retro Fish by curve replacement alone', () => {
     const fish = advancedFish();
-    const store = storeWith(loadBoardTemplate(BOARD_TEMPLATES.find((t) => t.name === 'Shortboard')!));
+    const store = storeWith(
+      loadBoardTemplate(BOARD_TEMPLATES.find((t) => t.name === 'Shortboard')!),
+    );
     const st = () => store.getState();
     st().setInterpolationType(fish.interpolationType);
     // Match the stations: add the fish's, then drop the old ones (the store always keeps one).
@@ -510,7 +653,11 @@ describe('V13: geometry reconstruction through replace_curve', () => {
     for (const x of wanted) st().addCrossSection(x);
     for (let i = st().board!.crossSections.length - 2; i >= 1; i--)
       if (!wanted.includes(st().board!.crossSections[i]!.position)) st().deleteCrossSection(i);
-    expect(st().board!.crossSections.map((c) => c.position).slice(1, -1)).toEqual(fish.crossSections.map((c) => c.position).slice(1, -1));
+    expect(
+      st()
+        .board!.crossSections.map((c) => c.position)
+        .slice(1, -1),
+    ).toEqual(fish.crossSections.map((c) => c.position).slice(1, -1));
 
     // Global curves first (sections follow them), then each section, through the wire format.
     const neededAllow: string[] = [];
@@ -529,21 +676,32 @@ describe('V13: geometry reconstruction through replace_curve', () => {
         expect((e as CurveEditError).code).toBe('POST_CHECK_FAILED');
         expectUnchanged(store, before);
         neededAllow.push(target.kind);
-        const r = applyCurveReplacement(store, { target, spline: { knots }, allowInvalidResult: true });
+        const r = applyCurveReplacement(store, {
+          target,
+          spline: { knots },
+          allowInvalidResult: true,
+        });
         expect(r.warnings.some((w) => w.startsWith('RESULT_INVALID'))).toBe(true);
       }
     }
     expect(neededAllow.length).toBeGreaterThan(0);
     for (let i = 1; i < fish.crossSections.length - 1; i++) {
       const target: SplineTarget = { kind: 'crossSection', index: i };
-      const knots = wire(fish.crossSections[i]!.spline).map((k) => ({ ...k, source: 'new' as const, lock: k.lock ?? null }));
+      const knots = wire(fish.crossSections[i]!.spline).map((k) => ({
+        ...k,
+        source: 'new' as const,
+        lock: k.lock ?? null,
+      }));
       applyCurveReplacement(store, { target, spline: { knots } });
     }
 
     const b = st().board!;
     expect(checkBoard(b)).toEqual({ fatal: [], shape: [] });
     // Geometry: every editable curve knot-for-knot, flags and locks included.
-    for (const target of allTargets(fish)) expect(getTargetSpline(b, target).knots, JSON.stringify(target)).toEqual(getTargetSpline(fish, target).knots);
+    for (const target of allTargets(fish))
+      expect(getTargetSpline(b, target).knots, JSON.stringify(target)).toEqual(
+        getTargetSpline(fish, target).knots,
+      );
     expect(b.interpolationType).toBe(fish.interpolationType);
     expect(getVolume(b)).toBeCloseTo(getVolume(fish), 6);
     // Not the document: fins are not a curve, so replace_curve does not carry them.
@@ -555,7 +713,10 @@ describe('V13: geometry reconstruction through replace_curve', () => {
     const store = storeWith(fish);
     const loaded = store.getState().board!;
     for (const target of allTargets(loaded)) {
-      const r = applyCurveReplacement(store, { target, spline: { knots: wire(getTargetSpline(loaded, target)) } });
+      const r = applyCurveReplacement(store, {
+        target,
+        spline: { knots: wire(getTargetSpline(loaded, target)) },
+      });
       expect(r.changed).toBe(false);
     }
     expect(store.getState().board).toBe(loaded);
@@ -593,7 +754,10 @@ describe('stage E: dry run on an isolated copy', () => {
     const cur = before.board!.deck;
     const knots = explicit(cur);
     knots[2] = { source: 2, end: { x: cur.knots[2]!.end.x, y: -2 } };
-    expectCode(() => applyCurveReplacement(store, { target: DECK, spline: { knots }, dryRun: true }), 'POST_CHECK_FAILED');
+    expectCode(
+      () => applyCurveReplacement(store, { target: DECK, spline: { knots }, dryRun: true }),
+      'POST_CHECK_FAILED',
+    );
     unsubscribe();
     expect(updates).toBe(0);
     expectUnchanged(store, before);
@@ -604,7 +768,9 @@ describe('stage E: length changes and cross-section stations', () => {
   /** The outline with every knot on the nose station moved to x = `length`. */
   const shortened = (b: BezierBoard, length: number): KnotInput[] => {
     const nose = Math.max(...b.outline.knots.map((k) => k.end.x));
-    return b.outline.knots.map((k, i) => (k.end.x === nose ? { source: i, end: { x: length, y: k.end.y } } : { source: i }));
+    return b.outline.knots.map((k, i) =>
+      k.end.x === nose ? { source: i, end: { x: length, y: k.end.y } } : { source: i },
+    );
   };
 
   test('shortening the outline brings the nose end section along, and reports it', () => {
@@ -613,10 +779,19 @@ describe('stage E: length changes and cross-section stations', () => {
     const n = b.crossSections.length;
     const lastInterior = b.crossSections[n - 2]!.position;
     const length = (lastInterior + b.crossSections[n - 1]!.position) / 2;
-    const r = applyCurveReplacement(store, { target: OUTLINE, spline: { knots: shortened(b, length) } });
+    const r = applyCurveReplacement(store, {
+      target: OUTLINE,
+      spline: { knots: shortened(b, length) },
+    });
     const after = store.getState().board!;
     expect(after.crossSections[n - 1]!.position).toBeCloseTo(length, 9);
-    expect(r.sectionPositionsChanged).toEqual([{ index: n - 1, before: b.crossSections[n - 1]!.position, after: after.crossSections[n - 1]!.position }]);
+    expect(r.sectionPositionsChanged).toEqual([
+      {
+        index: n - 1,
+        before: b.crossSections[n - 1]!.position,
+        after: after.crossSections[n - 1]!.position,
+      },
+    ]);
   });
 
   test('shortening past an interior section is refused with SECTION_OUT_OF_RANGE, nothing changes', () => {
@@ -625,7 +800,11 @@ describe('stage E: length changes and cross-section stations', () => {
     const b = before.board!;
     const n = b.crossSections.length;
     const e = expectCode(
-      () => applyCurveReplacement(store, { target: OUTLINE, spline: { knots: shortened(b, b.crossSections[n - 2]!.position - 1) } }),
+      () =>
+        applyCurveReplacement(store, {
+          target: OUTLINE,
+          spline: { knots: shortened(b, b.crossSections[n - 2]!.position - 1) },
+        }),
       'SECTION_OUT_OF_RANGE',
     );
     expect(e.details).toMatchObject([{ index: n - 2 }]);

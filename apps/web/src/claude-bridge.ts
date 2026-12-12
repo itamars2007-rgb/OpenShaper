@@ -1,7 +1,11 @@
-﻿import { BOARD_TEMPLATES } from './templates';
+import { BOARD_TEMPLATES } from './templates';
 import {
-  FIN_SETUPS, FIN_SYSTEMS, FIN_PROFILES_LIST,
-  type FinSpec, type FinSetup, type FinSystem
+  FIN_SETUPS,
+  FIN_SYSTEMS,
+  FIN_PROFILES_LIST,
+  type FinSpec,
+  type FinSetup,
+  type FinSystem,
 } from '@openshaper/kernel';
 import { type SplineTarget } from '@openshaper/store';
 import { RAIL_PRESETS } from '@openshaper/kernel';
@@ -60,12 +64,10 @@ export const claudeBridge = {
     const b = boardStore.getState().board;
     if (!b) throw new Error('No board loaded');
 
-    if (!Number.isInteger(index) ||
-        index <= 0 ||
-        index >= b.crossSections.length - 1)
+    if (!Number.isInteger(index) || index <= 0 || index >= b.crossSections.length - 1)
       throw new Error('Invalid section index');
 
-    const p = RAIL_PRESETS.find(r => r.id === preset);
+    const p = RAIL_PRESETS.find((r) => r.id === preset);
     if (!p) throw new Error('Unknown rail preset');
 
     boardStore.getState().applyRailPreset(index, p.id);
@@ -95,15 +97,12 @@ export const claudeBridge = {
     const b = boardStore.getState().board;
     if (!b) throw new Error('No board loaded');
 
-    if (![length, width, thickness].every(
-      v => Number.isFinite(v) && v > 0
-    )) throw new Error('Invalid dimensions');
+    if (![length, width, thickness].every((v) => Number.isFinite(v) && v > 0))
+      throw new Error('Invalid dimensions');
 
-    boardStore.getState().scaleBoard(
-      length / getLength(b),
-      width / getMaxWidth(b),
-      thickness / getThickness(b)
-    );
+    boardStore
+      .getState()
+      .scaleBoard(length / getLength(b), width / getMaxWidth(b), thickness / getThickness(b));
 
     return this.getBoard();
   },
@@ -131,7 +130,10 @@ async function pollClaude() {
       await fetch(`${transportUrl}/result`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: command.id, error: 'EXPIRED: command arrived after its deadline; nothing ran' }),
+        body: JSON.stringify({
+          id: command.id,
+          error: 'EXPIRED: command arrived after its deadline; nothing ran',
+        }),
       });
       return;
     }
@@ -149,7 +151,7 @@ async function pollClaude() {
           result = claudeBridge.resize(
             command.args.length,
             command.args.width,
-            command.args.thickness
+            command.args.thickness,
           );
           break;
 
@@ -166,58 +168,47 @@ async function pollClaude() {
           break;
 
         case 'replace_curve':
-          result = claudeBridge.replaceCurve(
-            command.args.target,
-            command.args.spline,
-            {
-              expectedRevision: command.args.expectedRevision,
-              dryRun: command.args.dryRun,
-              allowInvalidResult: command.args.allowInvalidResult,
-            }
-          );
+          result = claudeBridge.replaceCurve(command.args.target, command.args.spline, {
+            expectedRevision: command.args.expectedRevision,
+            dryRun: command.args.dryRun,
+            allowInvalidResult: command.args.allowInvalidResult,
+          });
           break;
 
         case 'set_target_volume': {
-          const fit = boardStore.getState().setTargetVolume(
-            command.args.liters
-          );
+          const fit = boardStore.getState().setTargetVolume(command.args.liters);
           result = {
             ...fit,
             targetLiters: command.args.liters,
             errorLiters: Math.abs(fit.after - command.args.liters),
-            board: claudeBridge.getBoard()
+            board: claudeBridge.getBoard(),
           };
           break;
         }
 
         case 'get_templates':
-          result = BOARD_TEMPLATES.map(t => ({
-            name: t.name
+          result = BOARD_TEMPLATES.map((t) => ({
+            name: t.name,
           }));
           break;
 
         case 'create_board': {
-          const template = BOARD_TEMPLATES.find(
-            t => t.name === command.args.template
-          );
+          const template = BOARD_TEMPLATES.find((t) => t.name === command.args.template);
           if (!template) throw new Error('Unknown template');
 
           const detail = {
             template: template.name,
-            status: 'no_handler'
+            status: 'no_handler',
           };
 
-          window.dispatchEvent(new CustomEvent(
-            'claude-create-board',
-            { detail }
-          ));
+          window.dispatchEvent(new CustomEvent('claude-create-board', { detail }));
 
           if (detail.status !== 'loaded')
             throw new Error('Template creation status: ' + detail.status);
 
           result = {
             template: template.name,
-            board: claudeBridge.getBoard()
+            board: claudeBridge.getBoard(),
           };
           break;
         }
@@ -235,15 +226,12 @@ async function pollClaude() {
           result = editFins(command.action, command.args);
           break;
 
-case 'get_rail_presets':
+        case 'get_rail_presets':
           result = claudeBridge.getRailPresets();
           break;
 
         case 'apply_rail':
-          result = claudeBridge.applyRail(
-            command.args.index,
-            command.args.preset
-          );
+          result = claudeBridge.applyRail(command.args.index, command.args.preset);
           break;
 
         case 'redo':
@@ -307,8 +295,8 @@ case 'get_rail_presets':
       body: JSON.stringify({
         id: command.id,
         result,
-        error
-      })
+        error,
+      }),
     });
   } catch {
     // MCP server is not running yet.
@@ -321,6 +309,7 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
   void pollClaude();
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw MCP arguments, validated field by field below
 function editFins(action: string, args: any) {
   const state = boardStore.getState();
   const board = state.board;
@@ -331,32 +320,27 @@ function editFins(action: string, args: any) {
       break;
 
     case 'set_fin_setup':
-      if (!FIN_SETUPS.includes(args.setup))
-        throw new Error('Invalid fin setup');
+      if (!FIN_SETUPS.includes(args.setup)) throw new Error('Invalid fin setup');
       state.setFinSetup(args.setup as FinSetup);
       break;
 
     case 'set_fin_system':
-      if (!FIN_SYSTEMS.includes(args.system))
-        throw new Error('Invalid fin system');
+      if (!FIN_SYSTEMS.includes(args.system)) throw new Error('Invalid fin system');
       state.setFinSystem(args.system as FinSystem);
       break;
 
     case 'set_fin_symmetry':
-      if (typeof args.symmetrical !== 'boolean')
-        throw new Error('Invalid symmetry');
+      if (typeof args.symmetrical !== 'boolean') throw new Error('Invalid symmetry');
       state.setFinSymmetrical(args.symmetrical);
       break;
 
     case 'update_fin': {
       const i = args.index;
-      if (!Number.isInteger(i) ||
-          i < 0 || i >= board.fins.fins.length)
+      if (!Number.isInteger(i) || i < 0 || i >= board.fins.fins.length)
         throw new Error('Invalid fin index');
 
       const patch = args.patch;
-      if (!patch || typeof patch !== 'object' ||
-          Array.isArray(patch))
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch))
         throw new Error('Invalid fin patch');
 
       const limits: Record<string, [number, number]> = {
@@ -366,22 +350,23 @@ function editFins(action: string, args: any) {
         depth: [1, 40],
         sweep: [-30, 60],
         toe: [-10, 15],
-        cant: [0, 30]
+        cant: [0, 30],
       };
 
       for (const [key, value] of Object.entries(patch)) {
         const range = limits[key];
         if (range) {
-          if (typeof value !== 'number' ||
-              !Number.isFinite(value) ||
-              value < range[0] || value > range[1])
+          if (
+            typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < range[0] ||
+            value > range[1]
+          )
             throw new Error('Invalid ' + key);
         } else if (key === 'profile') {
-          if (!FIN_PROFILES_LIST.some(p => p === value))
-            throw new Error('Invalid profile');
+          if (!FIN_PROFILES_LIST.some((p) => p === value)) throw new Error('Invalid profile');
         } else if (key === 'foil') {
-          if (!['flat', '80/20', '50/50'].some(f => f === value))
-            throw new Error('Invalid foil');
+          if (!['flat', '80/20', '50/50'].some((f) => f === value)) throw new Error('Invalid foil');
         } else {
           throw new Error('Unsupported field: ' + key);
         }
@@ -399,6 +384,7 @@ function editFins(action: string, args: any) {
   return boardStore.getState().board!.fins;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw MCP arguments, validated field by field below
 function editSections(action: string, args: any) {
   const state = boardStore.getState();
   const board = state.board;
@@ -407,19 +393,13 @@ function editSections(action: string, args: any) {
   const sections = board.crossSections;
   let addedIndex: number | undefined;
 
-  if (action === 'add_cross_section' ||
-      action === 'move_cross_section') {
-    if (!Number.isFinite(args.position) ||
-        args.position <= 0 ||
-        args.position >= getLength(board))
+  if (action === 'add_cross_section' || action === 'move_cross_section') {
+    if (!Number.isFinite(args.position) || args.position <= 0 || args.position >= getLength(board))
       throw new Error('Invalid section position');
   }
 
-  if (action === 'move_cross_section' ||
-      action === 'delete_cross_section') {
-    if (!Number.isInteger(args.index) ||
-        args.index <= 0 ||
-        args.index >= sections.length - 1)
+  if (action === 'move_cross_section' || action === 'delete_cross_section') {
+    if (!Number.isInteger(args.index) || args.index <= 0 || args.index >= sections.length - 1)
       throw new Error('Invalid section index');
   }
 
@@ -429,8 +409,7 @@ function editSections(action: string, args: any) {
 
     case 'add_cross_section':
       addedIndex = state.addCrossSection(args.position);
-      if (addedIndex < 0)
-        throw new Error('Could not insert section');
+      if (addedIndex < 0) throw new Error('Could not insert section');
       break;
 
     case 'move_cross_section':
@@ -438,8 +417,7 @@ function editSections(action: string, args: any) {
       break;
 
     case 'delete_cross_section':
-      if (sections.length <= 3)
-        throw new Error('Keep at least one real section');
+      if (sections.length <= 3) throw new Error('Keep at least one real section');
       state.deleteCrossSection(args.index);
       break;
 
@@ -455,13 +433,9 @@ function editSections(action: string, args: any) {
     sections: current.crossSections.map((s, index) => ({
       index,
       positionCm: s.position,
-      editable: index > 0 &&
-        index < current.crossSections.length - 1,
-      knots: s.spline.knots.length
+      editable: index > 0 && index < current.crossSections.length - 1,
+      knots: s.spline.knots.length,
     })),
-    board: claudeBridge.getBoard()
+    board: claudeBridge.getBoard(),
   };
 }
-
-
-

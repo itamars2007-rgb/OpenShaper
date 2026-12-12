@@ -13,14 +13,26 @@ import { FILE_TOOL_NAMES, handleFileTool, PROTECTED_FILES } from './file-tools.m
 const ROOTS = ['Board-Library', 'Validation', 'Projects', 'Exports'];
 const doc = (model) =>
   JSON.stringify(
-    { format: 'openshaper', version: 2, interpolationType: 'controlPoint', outline: [], bottom: [], deck: [], crossSections: [], metadata: { model } },
+    {
+      format: 'openshaper',
+      version: 2,
+      interpolationType: 'controlPoint',
+      outline: [],
+      bottom: [],
+      deck: [],
+      crossSections: [],
+      metadata: { model },
+    },
     null,
     2,
   );
 
 const rejects = async (promise, code) => {
   await assert.rejects(promise, (e) => {
-    assert.ok(e instanceof BoardFileError, `expected BoardFileError, got ${e && e.name}: ${e && e.message}`);
+    assert.ok(
+      e instanceof BoardFileError,
+      `expected BoardFileError, got ${e && e.name}: ${e && e.message}`,
+    );
     assert.equal(e.code, code, `expected ${code}, got ${e.code}: ${e.message}`);
     return true;
   });
@@ -46,12 +58,18 @@ before(async () => {
   tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'ps-file-tools-'));
   for (const r of ROOTS) await fsp.mkdir(path.join(tmp, r), { recursive: true });
   await fsp.mkdir(path.join(tmp, 'Board-Library', '03-Retro-Fish'), { recursive: true });
-  await fsp.writeFile(path.join(tmp, 'Board-Library', '03-Retro-Fish', 'retro-fish-twin-keel_v1.0.built.board'), protectedText);
+  await fsp.writeFile(
+    path.join(tmp, 'Board-Library', '03-Retro-Fish', 'retro-fish-twin-keel_v1.0.built.board'),
+    protectedText,
+  );
   await fsp.writeFile(path.join(tmp, 'Validation', 'retro-fish-twin-keel.board'), protectedText);
   files = createBoardFiles({
     baseDir: tmp,
     rootNames: ROOTS,
-    protectedFiles: PROTECTED_FILES.map((p) => ({ ...p, sha256: sha256(Buffer.from(protectedText)) })),
+    protectedFiles: PROTECTED_FILES.map((p) => ({
+      ...p,
+      sha256: sha256(Buffer.from(protectedText)),
+    })),
     maxBytes: 64 * 1024,
   });
 });
@@ -118,44 +136,93 @@ describe('save_board', () => {
 
   test('overwrite with a stale hash is refused', async () => {
     await fsp.writeFile(path.join(tmp, ...target.split('/')), doc('Old'));
-    const bridge = fakeBridge({ serialize_board: () => ({ token: 't', json: doc('New') }), mark_saved: () => ({ markedSaved: true }) });
+    const bridge = fakeBridge({
+      serialize_board: () => ({ token: 't', json: doc('New') }),
+      mark_saved: () => ({ markedSaved: true }),
+    });
     await rejects(
-      handleFileTool('save_board', { path: target, overwrite: true, expectedSha256: 'f'.repeat(64) }, files, bridge),
+      handleFileTool(
+        'save_board',
+        { path: target, overwrite: true, expectedSha256: 'f'.repeat(64) },
+        files,
+        bridge,
+      ),
       'HASH_MISMATCH',
     );
     assert.ok(!bridge.actions().includes('mark_saved'));
   });
 
   test('protected Retro Fish files are never written', async () => {
-    const bridge = fakeBridge({ serialize_board: () => ({ token: 't', json: doc('evil') }), mark_saved: () => ({ markedSaved: true }) });
+    const bridge = fakeBridge({
+      serialize_board: () => ({ token: 't', json: doc('evil') }),
+      mark_saved: () => ({ markedSaved: true }),
+    });
     const h = sha256(Buffer.from(protectedText));
-    for (const p of ['Validation/retro-fish-twin-keel.board', 'Board-Library/03-Retro-Fish/retro-fish-twin-keel_v1.0.built.board']) {
-      await rejects(handleFileTool('save_board', { path: p, overwrite: true, expectedSha256: h }, files, bridge), 'PROTECTED');
+    for (const p of [
+      'Validation/retro-fish-twin-keel.board',
+      'Board-Library/03-Retro-Fish/retro-fish-twin-keel_v1.0.built.board',
+    ]) {
+      await rejects(
+        handleFileTool(
+          'save_board',
+          { path: p, overwrite: true, expectedSha256: h },
+          files,
+          bridge,
+        ),
+        'PROTECTED',
+      );
     }
     assert.ok(!bridge.actions().includes('mark_saved'));
-    assert.equal(await fsp.readFile(path.join(tmp, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'), protectedText);
+    assert.equal(
+      await fsp.readFile(path.join(tmp, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'),
+      protectedText,
+    );
   });
 
   test('a bad destination is refused before the app is asked anything', async () => {
     const bridge = fakeBridge({});
-    await rejects(handleFileTool('save_board', { path: 'Knowledge/x.board' }, files, bridge), 'ROOT_NOT_ALLOWED');
-    await rejects(handleFileTool('save_board', { path: 'Projects/../x.board' }, files, bridge), 'INVALID_PATH');
-    await rejects(handleFileTool('save_board', { path: 'Projects/x.json' }, files, bridge), 'INVALID_EXTENSION');
-    await rejects(handleFileTool('save_board', { path: 'Projects/missing-dir/x.board' }, files, bridge), 'NOT_FOUND');
+    await rejects(
+      handleFileTool('save_board', { path: 'Knowledge/x.board' }, files, bridge),
+      'ROOT_NOT_ALLOWED',
+    );
+    await rejects(
+      handleFileTool('save_board', { path: 'Projects/../x.board' }, files, bridge),
+      'INVALID_PATH',
+    );
+    await rejects(
+      handleFileTool('save_board', { path: 'Projects/x.json' }, files, bridge),
+      'INVALID_EXTENSION',
+    );
+    await rejects(
+      handleFileTool('save_board', { path: 'Projects/missing-dir/x.board' }, files, bridge),
+      'NOT_FOUND',
+    );
     assert.deepEqual(bridge.calls, []);
   });
 
   test('argument checks', async () => {
     const bridge = fakeBridge({});
-    await rejects(handleFileTool('save_board', { path: target, overwrite: 'yes' }, files, bridge), 'INVALID_ARGUMENT');
-    await rejects(handleFileTool('save_board', { path: target, expectedSha256: 'a'.repeat(64) }, files, bridge), 'INVALID_ARGUMENT');
-    await rejects(handleFileTool('save_board', { path: target, extra: 1 }, files, bridge), 'INVALID_ARGUMENT');
+    await rejects(
+      handleFileTool('save_board', { path: target, overwrite: 'yes' }, files, bridge),
+      'INVALID_ARGUMENT',
+    );
+    await rejects(
+      handleFileTool('save_board', { path: target, expectedSha256: 'a'.repeat(64) }, files, bridge),
+      'INVALID_ARGUMENT',
+    );
+    await rejects(
+      handleFileTool('save_board', { path: target, extra: 1 }, files, bridge),
+      'INVALID_ARGUMENT',
+    );
     await rejects(handleFileTool('save_board', { path: 42 }, files, bridge), 'INVALID_PATH');
     assert.deepEqual(bridge.calls, []);
   });
 
   test('an invalid document from the app is not written', async () => {
-    const bridge = fakeBridge({ serialize_board: () => ({ token: 't', json: '{"format":"nope"}' }), mark_saved: () => ({ markedSaved: true }) });
+    const bridge = fakeBridge({
+      serialize_board: () => ({ token: 't', json: '{"format":"nope"}' }),
+      mark_saved: () => ({ markedSaved: true }),
+    });
     await rejects(handleFileTool('save_board', { path: target }, files, bridge), 'INVALID_CONTENT');
     await assert.rejects(fsp.stat(path.join(tmp, ...target.split('/'))), { code: 'ENOENT' });
   });
@@ -185,7 +252,10 @@ describe('save_board', () => {
   test('the app may decline to mark (board changed after serializing)', async () => {
     const bridge = fakeBridge({
       serialize_board: () => ({ token: 't', json: doc('M2') }),
-      mark_saved: () => ({ markedSaved: false, reason: 'the board changed after it was serialized' }),
+      mark_saved: () => ({
+        markedSaved: false,
+        reason: 'the board changed after it was serialized',
+      }),
     });
     const r = await handleFileTool('save_board', { path: target }, files, bridge);
     assert.equal(r.markedSaved, false);
@@ -197,7 +267,13 @@ describe('load_board', () => {
   test('sends the verified file text and name to the app', async () => {
     await fsp.writeFile(path.join(tmp, 'Exports', 'in.board'), doc('In'));
     const bridge = fakeBridge({
-      load_board_document: (a) => ({ status: 'loaded', discardedUnsaved: false, warnings: [], board: { lengthCm: 1 }, echo: a }),
+      load_board_document: (a) => ({
+        status: 'loaded',
+        discardedUnsaved: false,
+        warnings: [],
+        board: { lengthCm: 1 },
+        echo: a,
+      }),
     });
     const r = await handleFileTool('load_board', { path: 'Exports/in.board' }, files, bridge);
     assert.equal(r.status, 'loaded');
@@ -211,9 +287,17 @@ describe('load_board', () => {
 
   test('protected files can be loaded (read-only)', async () => {
     const bridge = fakeBridge({ load_board_document: () => ({ status: 'loaded', warnings: [] }) });
-    const r = await handleFileTool('load_board', { path: 'Validation/retro-fish-twin-keel.board' }, files, bridge);
+    const r = await handleFileTool(
+      'load_board',
+      { path: 'Validation/retro-fish-twin-keel.board' },
+      files,
+      bridge,
+    );
     assert.equal(r.status, 'loaded');
-    assert.equal(await fsp.readFile(path.join(tmp, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'), protectedText);
+    assert.equal(
+      await fsp.readFile(path.join(tmp, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'),
+      protectedText,
+    );
   });
 
   test('unsaved work: the app refusal comes back as UNSAVED_CHANGES', async () => {
@@ -223,16 +307,34 @@ describe('load_board', () => {
         throw new Error('UNSAVED_CHANGES: The open board has changes that were not saved.');
       },
     });
-    await rejects(handleFileTool('load_board', { path: 'Exports/u.board' }, files, bridge), 'UNSAVED_CHANGES');
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/u.board' }, files, bridge),
+      'UNSAVED_CHANGES',
+    );
   });
 
   test('discardUnsaved and acceptWarnings are passed through only as booleans', async () => {
     await fsp.writeFile(path.join(tmp, 'Exports', 'f.board'), doc('F'));
-    const bridge = fakeBridge({ load_board_document: (a) => ({ status: 'loaded', warnings: [], seen: a }) });
-    const r = await handleFileTool('load_board', { path: 'Exports/f.board', discardUnsaved: true, acceptWarnings: true }, files, bridge);
+    const bridge = fakeBridge({
+      load_board_document: (a) => ({ status: 'loaded', warnings: [], seen: a }),
+    });
+    const r = await handleFileTool(
+      'load_board',
+      { path: 'Exports/f.board', discardUnsaved: true, acceptWarnings: true },
+      files,
+      bridge,
+    );
     assert.equal(r.seen.discardUnsaved, true);
     assert.equal(r.seen.acceptWarnings, true);
-    await rejects(handleFileTool('load_board', { path: 'Exports/f.board', discardUnsaved: 'true' }, files, bridge), 'INVALID_ARGUMENT');
+    await rejects(
+      handleFileTool(
+        'load_board',
+        { path: 'Exports/f.board', discardUnsaved: 'true' },
+        files,
+        bridge,
+      ),
+      'INVALID_ARGUMENT',
+    );
   });
 
   test('a timeout is reported as NO_RESPONSE', async () => {
@@ -242,7 +344,10 @@ describe('load_board', () => {
         throw new Error('The operation was aborted due to timeout');
       },
     });
-    await rejects(handleFileTool('load_board', { path: 'Exports/t.board' }, files, bridge), 'NO_RESPONSE');
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/t.board' }, files, bridge),
+      'NO_RESPONSE',
+    );
   });
 
   test('an expired command is reported as EXPIRED', async () => {
@@ -252,23 +357,47 @@ describe('load_board', () => {
         throw new Error('EXPIRED: command arrived after its deadline; nothing ran');
       },
     });
-    await rejects(handleFileTool('load_board', { path: 'Exports/e.board' }, files, bridge), 'EXPIRED');
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/e.board' }, files, bridge),
+      'EXPIRED',
+    );
   });
 
   test('bad, missing, oversized or outside files never reach the app', async () => {
     await fsp.writeFile(path.join(tmp, 'Exports', 'bad.board'), '{bad');
     await fsp.writeFile(path.join(tmp, 'Exports', 'big.board'), 'x'.repeat(70 * 1024));
     const bridge = fakeBridge({});
-    await rejects(handleFileTool('load_board', { path: 'Exports/bad.board' }, files, bridge), 'INVALID_CONTENT');
-    await rejects(handleFileTool('load_board', { path: 'Exports/big.board' }, files, bridge), 'TOO_LARGE');
-    await rejects(handleFileTool('load_board', { path: 'Exports/none.board' }, files, bridge), 'NOT_FOUND');
-    await rejects(handleFileTool('load_board', { path: '../Exports/in.board' }, files, bridge), 'INVALID_PATH');
-    await rejects(handleFileTool('load_board', { path: 'Knowledge/x.board' }, files, bridge), 'ROOT_NOT_ALLOWED');
-    await rejects(handleFileTool('load_board', { path: 'Exports/in.board', other: 1 }, files, bridge), 'INVALID_ARGUMENT');
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/bad.board' }, files, bridge),
+      'INVALID_CONTENT',
+    );
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/big.board' }, files, bridge),
+      'TOO_LARGE',
+    );
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/none.board' }, files, bridge),
+      'NOT_FOUND',
+    );
+    await rejects(
+      handleFileTool('load_board', { path: '../Exports/in.board' }, files, bridge),
+      'INVALID_PATH',
+    );
+    await rejects(
+      handleFileTool('load_board', { path: 'Knowledge/x.board' }, files, bridge),
+      'ROOT_NOT_ALLOWED',
+    );
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/in.board', other: 1 }, files, bridge),
+      'INVALID_ARGUMENT',
+    );
     assert.deepEqual(bridge.calls, []);
   });
 
   test('without a bridge the tool refuses cleanly', async () => {
-    await rejects(handleFileTool('load_board', { path: 'Exports/in.board' }, files, {}), 'NOT_READY');
+    await rejects(
+      handleFileTool('load_board', { path: 'Exports/in.board' }, files, {}),
+      'NOT_READY',
+    );
   });
 });

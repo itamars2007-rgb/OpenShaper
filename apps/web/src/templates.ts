@@ -25,7 +25,6 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
   { name: 'Retro Fish - Twin Keel', brd: '', boardJson: retroFishJson },
 ];
 
-
 export function loadBoardTemplate(template: BoardTemplate) {
   return template.boardJson
     ? readBoardJson(template.boardJson).board

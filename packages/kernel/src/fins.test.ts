@@ -253,13 +253,22 @@ describe('buildFinBladeMesh', () => {
       for (const profile of FIN_PROFILES_LIST)
         it(`${setup} / ${foil} / ${profile}: every blade is a closed outward solid`, () => {
           const cfg = defaultFinConfig(setup, 'futures');
-          const fins = resolveFins(makeBoard(), { ...cfg, fins: cfg.fins.map((f) => ({ ...f, foil, profile, cant: 6, toe: 3, sweep: 10 })) });
+          const fins = resolveFins(makeBoard(), {
+            ...cfg,
+            fins: cfg.fins.map((f) => ({ ...f, foil, profile, cant: 6, toe: 3, sweep: 10 })),
+          });
           expect(fins.length).toBeGreaterThan(0);
           for (const fin of fins) {
             const r = checkMesh(trianglesFromMesh(buildFinBladeMesh(fin)), { weldCm: 1e-9 });
             expect(r.shells).toHaveLength(1);
             const s = r.shells[0]!;
-            expect({ open: s.boundaryEdges, nonManifold: s.nonManifoldEdges, inconsistent: s.inconsistentEdges, collapsed: s.collapsedTriangles, degenerate: s.degenerateTriangles }).toEqual({ open: 0, nonManifold: 0, inconsistent: 0, collapsed: 0, degenerate: 0 });
+            expect({
+              open: s.boundaryEdges,
+              nonManifold: s.nonManifoldEdges,
+              inconsistent: s.inconsistentEdges,
+              collapsed: s.collapsedTriangles,
+              degenerate: s.degenerateTriangles,
+            }).toEqual({ open: 0, nonManifold: 0, inconsistent: 0, collapsed: 0, degenerate: 0 });
             expect(s.signedVolumeCm3).toBeGreaterThan(0);
           }
         });

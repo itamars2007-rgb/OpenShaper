@@ -302,7 +302,12 @@ export function bottomLowestPoint(
       mesh: ENVELOPE_MESH_FINE,
       deltaCm: delta,
       toleranceCm: LOWEST_MESH_TOLERANCE_CM,
-      status: delta === null ? 'NOT_RUN' : Math.abs(delta) <= LOWEST_MESH_TOLERANCE_CM ? 'PASS' : 'WARNING',
+      status:
+        delta === null
+          ? 'NOT_RUN'
+          : Math.abs(delta) <= LOWEST_MESH_TOLERANCE_CM
+            ? 'PASS'
+            : 'WARNING',
     },
   };
 }
@@ -310,7 +315,11 @@ export function bottomLowestPoint(
 // --- stations ----------------------------------------------------------------------
 
 /** The stations of Board-Library/00-Board-Geometry-Standard §3 (distances in cm). */
-export const STANDARD_STATIONS: readonly { id: string; from: 'tail' | 'nose' | 'center'; distanceCm: number }[] = [
+export const STANDARD_STATIONS: readonly {
+  id: string;
+  from: 'tail' | 'nose' | 'center';
+  distanceCm: number;
+}[] = [
   { id: 'T0', from: 'tail', distanceCm: 0 },
   { id: 'T3', from: 'tail', distanceCm: 3 * INCH },
   { id: 'T6', from: 'tail', distanceCm: 6 * INCH },
@@ -377,7 +386,8 @@ export function stationProfile(
         s.from === 'center'
           ? 'L/2'
           : `${(s.distanceCm / INCH).toFixed(0)}" (${s.distanceCm.toFixed(2)} cm) from the ${s.from}`,
-      xFromTailCm: s.from === 'tail' ? s.distanceCm : s.from === 'nose' ? length - s.distanceCm : length / 2,
+      xFromTailCm:
+        s.from === 'tail' ? s.distanceCm : s.from === 'nose' ? length - s.distanceCm : length / 2,
       side: s.from,
     })),
     ...extra.map((e) => ({ ...e, side: 'derived' as const })),
@@ -389,8 +399,10 @@ export function stationProfile(
     if (!inRange) notes.push('beyond the board at this length: not measured');
     // A tail-based station past the centre, or a nose-based one before it: on a short board
     // the two families of stations cross.
-    if (inRange && r.side === 'tail' && x > length / 2 + 1e-9) notes.push('tail station lies past the centre on this length');
-    if (inRange && r.side === 'nose' && x < length / 2 - 1e-9) notes.push('nose station lies before the centre on this length');
+    if (inRange && r.side === 'tail' && x > length / 2 + 1e-9)
+      notes.push('tail station lies past the centre on this length');
+    if (inRange && r.side === 'nose' && x < length / 2 - 1e-9)
+      notes.push('nose station lies before the centre on this length');
     const base = {
       id: r.id,
       definition: r.definition,
@@ -498,7 +510,11 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
     [
       { id: 'WP', definition: 'wide point (max width)', xFromTailCm: s.maxWidthPos },
       { id: 'MAXT', definition: 'max thickness', xFromTailCm: s.maxThicknessPos },
-      { id: 'LOW', definition: 'lowest point of the stringer rocker', xFromTailCm: low.xFromTailCm },
+      {
+        id: 'LOW',
+        definition: 'lowest point of the stringer rocker',
+        xFromTailCm: low.xFromTailCm,
+      },
     ],
     low.heightCm,
   );
@@ -512,7 +528,8 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
       area: 'cm²',
       volume: 'L (liters)',
       positions: 'cm from the tail tip (x = 0) along the length axis',
-      imperial: 'in, sq in, cu in; display strings use OpenShaper’s formatter (fractions truncated down to 1/16")',
+      imperial:
+        'in, sq in, cu in; display strings use OpenShaper’s formatter (fractions truncated down to 1/16")',
     },
     conventions: {
       rockerMax:
@@ -521,9 +538,11 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
         'stringer rocker. "…Cm" = absolute height of the bottom curve above its own zero; "…AboveLowestCm" = height above the lowest point of the stringer',
       '12in': `${FOOT_CM} cm in from the tip`,
       tipInset: `tip values (rocker in the Specs panel, and every station at a tip) are sampled just inside the tip: ${TAIL_TIP_INSET_CM} cm from the tail, ${NOSE_TIP_INSET_CM} cm from the nose; the exact tip rocker is also given`,
-      planformArea: 'outline projected on the deck plane (2 × half-width integrated over length); a swallow notch is excluded',
+      planformArea:
+        'outline projected on the deck plane (2 × half-width integrated over length); a swallow notch is excluded',
       envelopeArea: 'whole closed 3D surface from the triangle mesh; approximate',
-      volumeCentroid: 'geometric centroid of the board volume (uniform density). Not the physical centre of gravity, which also depends on glassing, fins, plugs and density variations',
+      volumeCentroid:
+        'geometric centroid of the board volume (uniform density). Not the physical centre of gravity, which also depends on glassing, fins, plugs and density variations',
     },
     lengthCm: length,
     lengthOverBottomCurveCm: s.lengthOverCurve,
@@ -571,7 +590,8 @@ export function computeBoardMetrics(board: BezierBoard, refPoints: RefPoints = [
     volumeL: volumeCm3 / 1000,
     volumeCoefficient: {
       value: volumeCm3 / coefficientBox,
-      formula: 'V / (L × max width × max thickness), all in cm (dimensionless, so unit-independent)',
+      formula:
+        'V / (L × max width × max thickness), all in cm (dimensionless, so unit-independent)',
       boxVolumeL: coefficientBox / 1000,
       use: 'for comparing boards; not a measure of shape quality',
     },

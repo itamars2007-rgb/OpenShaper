@@ -484,10 +484,7 @@ const cutoutAreaFactor = (b: BezierBoard, x: number): number => {
   if (!cs) return 0;
 
   const thickness = (y: number): number =>
-    Math.max(0,
-      valueAtReverse(cs.spline, y) -
-      valueAt(cs.spline, y)
-    );
+    Math.max(0, valueAtReverse(cs.spline, y) - valueAt(cs.spline, y));
 
   const integrate = (a: number, end: number): number => {
     const n = 128;
@@ -504,9 +501,7 @@ const cutoutAreaFactor = (b: BezierBoard, x: number): number => {
   const full = integrate(0, yOut);
   const clipped = integrate(yIn, yOut);
 
-  return full > 1e-9
-    ? Math.max(0, Math.min(1, clipped / full))
-    : 0;
+  return full > 1e-9 ? Math.max(0, Math.min(1, clipped / full)) : 0;
 };
 
 export const getCrossSectionAreaAt = (b: BezierBoard, x: number, splits: number): number => {
@@ -620,4 +615,3 @@ export const getVolumeAndCenterOfMass = (
   if (b.crossSections.length < 3) return { volume, centerOfMass: 0 };
   return { volume, centerOfMass: getCenterOfMass(b, { weight: volume }) };
 };
-

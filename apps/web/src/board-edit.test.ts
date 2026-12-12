@@ -2,7 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseBrd, readBoardJson } from '@openshaper/io';
-import { getLength, getRockerAtPos, getThicknessAtPos, type BezierBoard, type Spline } from '@openshaper/kernel';
+import {
+  getLength,
+  getRockerAtPos,
+  getThicknessAtPos,
+  type BezierBoard,
+  type Spline,
+} from '@openshaper/kernel';
 import { createBoardStore, type BoardState } from '@openshaper/store';
 import { describe, expect, it } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
@@ -10,8 +16,10 @@ import { applyBoardEdit, editLabel, type BoardEditOperation } from './board-edit
 import { stringerLowestPoint } from './board-metrics';
 import { CurveEditError, applyCurveReplacement, curveRevision } from './curve-edit';
 
-const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
-const golden = (n: string): BezierBoard => parseBrd(read(`../../../docs/specs/golden/${n}.brd`)).board;
+const read = (rel: string): string =>
+  readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+const golden = (n: string): BezierBoard =>
+  parseBrd(read(`../../../docs/specs/golden/${n}.brd`)).board;
 const retroFish = (): BezierBoard => readBoardJson(read('./retro-fish.board.json')).board;
 
 const storeWith = (b: BezierBoard): StoreApi<BoardState> => {
@@ -34,11 +42,23 @@ const same = (s: Spline) => mapped(s, (x, y) => ({ x, y }));
 /** Snapshot of everything a failed edit must leave alone. */
 const snapshot = (s: StoreApi<BoardState>) => {
   const st = s.getState();
-  return { board: st.board, past: st.past, future: st.future, refPoints: st.refPoints, selection: st.selection };
+  return {
+    board: st.board,
+    past: st.past,
+    future: st.future,
+    refPoints: st.refPoints,
+    selection: st.selection,
+  };
 };
 const expectUntouched = (s: StoreApi<BoardState>, snap: ReturnType<typeof snapshot>) => {
   const st = s.getState();
-  expect({ board: st.board, past: st.past, future: st.future, refPoints: st.refPoints, selection: st.selection }).toEqual(snap);
+  expect({
+    board: st.board,
+    past: st.past,
+    future: st.future,
+    refPoints: st.refPoints,
+    selection: st.selection,
+  }).toEqual(snap);
   expect(st.board).toBe(snap.board);
   expect(st.past).toBe(snap.past);
 };
@@ -80,7 +100,8 @@ describe('edit_board_curves: REQ-04, bottom and deck together', () => {
     expect(r.undo).toEqual({ label: editLabel(2), available: true });
     expect(store.getState().past).toHaveLength(1);
     // The control points are sheared exactly and no junction rule moved any of them...
-    for (const op of r.operations) expect('adjustedByJunctions' in op ? op.adjustedByJunctions : []).toEqual([]);
+    for (const op of r.operations)
+      expect('adjustedByJunctions' in op ? op.adjustedByJunctions : []).toEqual([]);
     for (const kind of ['bottom', 'deck'] as const)
       after[kind].knots.forEach((k, i) => {
         const o = before[kind].knots[i]!;
@@ -89,7 +110,10 @@ describe('edit_board_curves: REQ-04, bottom and deck together', () => {
       });
     // ...so the thickness is unchanged; 1e-4 cm is the kernel's x→height evaluation
     // precision on the sheared bottom (measured 3e-5), 100× inside REQ-03's 0.01 cm.
-    for (let x = 1; x < L; x += 1) expect(Math.abs(getThicknessAtPos(after, x) - getThicknessAtPos(before, x))).toBeLessThan(1e-4);
+    for (let x = 1; x < L; x += 1)
+      expect(Math.abs(getThicknessAtPos(after, x) - getThicknessAtPos(before, x))).toBeLessThan(
+        1e-4,
+      );
     expect(Math.abs(stringerLowestPoint(after).heightCm)).toBeLessThan(0.005);
     expect(r.validation.geometryStatus).toBe('PASS');
     expect(r.curves.map((c) => c.name)).toEqual(expect.arrayContaining(['bottom', 'deck']));
@@ -100,7 +124,11 @@ describe('edit_board_curves: REQ-04, bottom and deck together', () => {
   it('the same change as two replace_curve calls is refused at the first one', () => {
     const store = storeWith(b0);
     const [bottomOnly] = ops(b0, shift) as [Extract<BoardEditOperation, { op: 'replace_curve' }>];
-    expect(codeOf(() => applyCurveReplacement(store, { target: bottomOnly.target, spline: bottomOnly.spline }))).toBe('POST_CHECK_FAILED');
+    expect(
+      codeOf(() =>
+        applyCurveReplacement(store, { target: bottomOnly.target, spline: bottomOnly.spline }),
+      ),
+    ).toBe('POST_CHECK_FAILED');
   });
 
   it('a dry run reports the same and leaves the live store untouched (no notification)', () => {
@@ -133,7 +161,12 @@ describe('edit_board_curves: mixed operations', () => {
       ],
     });
     const after = store.getState().board!;
-    expect(r.operations.map((o) => o.op)).toEqual(['replace_curve', 'add_cross_section', 'move_cross_section', 'delete_cross_section']);
+    expect(r.operations.map((o) => o.op)).toEqual([
+      'replace_curve',
+      'add_cross_section',
+      'move_cross_section',
+      'delete_cross_section',
+    ]);
     expect(after.crossSections).toHaveLength(n); // +1 −1
     expect(store.getState().past).toHaveLength(1);
     expect(store.getState().past[0]!.label).toBe(editLabel(4));
@@ -143,7 +176,9 @@ describe('edit_board_curves: mixed operations', () => {
     const b = golden('shortboard');
     const store = storeWith(b);
     const next = b.crossSections[2]!.position;
-    const r = applyBoardEdit(store, { operations: [{ op: 'move_cross_section', index: 1, position: next + 10 }] });
+    const r = applyBoardEdit(store, {
+      operations: [{ op: 'move_cross_section', index: 1, position: next + 10 }],
+    });
     const op = r.operations[0]! as { warnings: string[]; appliedPosition?: number };
     expect(op.warnings[0]).toMatch(/clamped/);
     expect(op.appliedPosition).toBeLessThan(next);
@@ -152,7 +187,8 @@ describe('edit_board_curves: mixed operations', () => {
   it('keeps locks and "other" flags across several operations', () => {
     const b = retroFish();
     const store = storeWith(b);
-    const count = (x: BezierBoard) => [x.outline, x.bottom, x.deck].flatMap((s) => s.knots).filter((k) => k.lock || k.other).length;
+    const count = (x: BezierBoard) =>
+      [x.outline, x.bottom, x.deck].flatMap((s) => s.knots).filter((k) => k.lock || k.other).length;
     applyBoardEdit(store, {
       operations: [
         { op: 'replace_curve', target: { kind: 'deck' }, spline: same(b.deck) },
@@ -185,7 +221,13 @@ describe('edit_board_curves: mixed operations', () => {
     const live = store.getState().board!;
     const r = applyBoardEdit(store, {
       expectedRevisions: { bottom: curveRevision(live.bottom), deck: curveRevision(live.deck) },
-      operations: [{ op: 'replace_curve', target: { kind: 'deck' }, spline: mapped(live.deck, (x, y) => ({ x, y: y + 0.1 })) }],
+      operations: [
+        {
+          op: 'replace_curve',
+          target: { kind: 'deck' },
+          spline: mapped(live.deck, (x, y) => ({ x, y: y + 0.1 })),
+        },
+      ],
     });
     expect(r.changed).toBe(true);
   });
@@ -193,7 +235,11 @@ describe('edit_board_curves: mixed operations', () => {
 
 describe('edit_board_curves: refusals leave the document, history and selection untouched', () => {
   const b = golden('shortboard');
-  const refuse = (mutate: (s: StoreApi<BoardState>) => void, req: Parameters<typeof applyBoardEdit>[1], internals?: Parameters<typeof applyBoardEdit>[2]) => {
+  const refuse = (
+    mutate: (s: StoreApi<BoardState>) => void,
+    req: Parameters<typeof applyBoardEdit>[1],
+    internals?: Parameters<typeof applyBoardEdit>[2],
+  ) => {
     const store = storeWith(b);
     mutate(store);
     const snap = snapshot(store);
@@ -205,18 +251,43 @@ describe('edit_board_curves: refusals leave the document, history and selection 
 
   it('INVALID_REQUEST: no operations, too many, unknown op, missing fields', () => {
     expect(refuse(() => {}, { operations: [] })).toBe('INVALID_REQUEST');
-    expect(refuse(() => {}, { operations: Array.from({ length: 51 }, () => ({ op: 'add_cross_section', position: 50 }) as BoardEditOperation) })).toBe('INVALID_REQUEST');
+    expect(
+      refuse(() => {}, {
+        operations: Array.from(
+          { length: 51 },
+          () => ({ op: 'add_cross_section', position: 50 }) as BoardEditOperation,
+        ),
+      }),
+    ).toBe('INVALID_REQUEST');
     expect(refuse(() => {}, { operations: [{ op: 'explode' } as never] })).toBe('INVALID_REQUEST');
-    expect(refuse(() => {}, { operations: [{ op: 'replace_curve', target: { kind: 'deck' } } as never] })).toBe('INVALID_REQUEST');
-    expect(refuse(() => {}, { operations: [{ op: 'add_cross_section', position: 50 }], expectedRevisions: { rails: 'x' } })).toBe('INVALID_REQUEST');
+    expect(
+      refuse(() => {}, {
+        operations: [{ op: 'replace_curve', target: { kind: 'deck' } } as never],
+      }),
+    ).toBe('INVALID_REQUEST');
+    expect(
+      refuse(() => {}, {
+        operations: [{ op: 'add_cross_section', position: 50 }],
+        expectedRevisions: { rails: 'x' },
+      }),
+    ).toBe('INVALID_REQUEST');
   });
 
   it('STALE: a revision read before the curve changed', () => {
-    expect(refuse(() => {}, { expectedRevisions: { deck: 'old' }, operations: [{ op: 'replace_curve', target: { kind: 'deck' }, spline: deckUp(b.deck) }] })).toBe('STALE');
+    expect(
+      refuse(() => {}, {
+        expectedRevisions: { deck: 'old' },
+        operations: [{ op: 'replace_curve', target: { kind: 'deck' }, spline: deckUp(b.deck) }],
+      }),
+    ).toBe('STALE');
   });
 
   it('BUSY: a drag in progress in the app', () => {
-    expect(refuse((s) => s.getState().beginEdit(), { operations: [{ op: 'add_cross_section', position: 50 }] })).toBe('BUSY');
+    expect(
+      refuse((s) => s.getState().beginEdit(), {
+        operations: [{ op: 'add_cross_section', position: 50 }],
+      }),
+    ).toBe('BUSY');
   });
 
   it('OPERATION_FAILED: a bad section index in operation 3 of 4, with the completed reports', () => {
@@ -244,26 +315,52 @@ describe('edit_board_curves: refusals leave the document, history and selection 
   });
 
   it('FINAL_STATE_INVALID: a deck pushed below the bottom', () => {
-    expect(refuse(() => {}, { operations: [{ op: 'replace_curve', target: { kind: 'deck' }, spline: mapped(b.deck, (x, y) => ({ x, y: y - 30 })) }] })).toBe('FINAL_STATE_INVALID');
+    expect(
+      refuse(() => {}, {
+        operations: [
+          {
+            op: 'replace_curve',
+            target: { kind: 'deck' },
+            spline: mapped(b.deck, (x, y) => ({ x, y: y - 30 })),
+          },
+        ],
+      }),
+    ).toBe('FINAL_STATE_INVALID');
   });
 
   it('FINAL_STATE_INVALID: a kink at a continuous knot', () => {
     const k = b.outline.knots[1]!;
     const spline = {
       knots: b.outline.knots.map((_, i) =>
-        i === 1 ? { source: 1, continuous: true, tangentToNext: { x: k.tangentToNext.x, y: k.tangentToNext.y + 5 } } : { source: i },
+        i === 1
+          ? {
+              source: 1,
+              continuous: true,
+              tangentToNext: { x: k.tangentToNext.x, y: k.tangentToNext.y + 5 },
+            }
+          : { source: i },
       ),
     };
-    expect(refuse(() => {}, { operations: [{ op: 'replace_curve', target: { kind: 'outline' }, spline }] })).toBe('FINAL_STATE_INVALID');
+    expect(
+      refuse(() => {}, {
+        operations: [{ op: 'replace_curve', target: { kind: 'outline' }, spline }],
+      }),
+    ).toBe('FINAL_STATE_INVALID');
   });
 
   it('FINAL_STATE_INVALID: an inserted section with a kink (insertCrossSection at x=50 on the shortboard)', () => {
-    expect(refuse(() => {}, { operations: [{ op: 'add_cross_section', position: 50 }] })).toBe('FINAL_STATE_INVALID');
+    expect(refuse(() => {}, { operations: [{ op: 'add_cross_section', position: 50 }] })).toBe(
+      'FINAL_STATE_INVALID',
+    );
   });
 
   it('DOCUMENT_CHANGED: the app edits the board while the edit is prepared', () => {
     const store = storeWith(b);
-    const req = { operations: [{ op: 'replace_curve', target: { kind: 'deck' }, spline: deckUp(b.deck) }] as BoardEditOperation[] };
+    const req = {
+      operations: [
+        { op: 'replace_curve', target: { kind: 'deck' }, spline: deckUp(b.deck) },
+      ] as BoardEditOperation[],
+    };
     let changedBoard: BezierBoard | null = null;
     const code = codeOf(() =>
       applyBoardEdit(store, req, {
@@ -282,8 +379,16 @@ describe('edit_board_curves: refusals leave the document, history and selection 
     // Lift the whole board 1 cm: V-02 fails before; an unrelated edit is still allowed.
     const lift = (s: Spline) => mapped(s, (x, y) => ({ x, y: y + 1 }));
     const store = storeWith(b);
-    applyCurveReplacement(store, { target: { kind: 'bottom' }, spline: lift(b.bottom), allowInvalidResult: true });
-    applyCurveReplacement(store, { target: { kind: 'deck' }, spline: lift(store.getState().board!.deck), allowInvalidResult: true });
+    applyCurveReplacement(store, {
+      target: { kind: 'bottom' },
+      spline: lift(b.bottom),
+      allowInvalidResult: true,
+    });
+    applyCurveReplacement(store, {
+      target: { kind: 'deck' },
+      spline: lift(store.getState().board!.deck),
+      allowInvalidResult: true,
+    });
     const live = store.getState().board!;
     // x = 100: inserting at x = 50 on this board makes a section with a 2° kink at a
     // continuous knot (an upstream insertCrossSection finding), which the gate refuses.
@@ -293,4 +398,3 @@ describe('edit_board_curves: refusals leave the document, history and selection 
     expect(store.getState().board).not.toBe(live);
   });
 });
-

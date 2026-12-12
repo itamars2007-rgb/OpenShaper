@@ -556,18 +556,15 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         if (!board) return;
 
         if (target.kind === 'crossSection') {
-          if (target.index <= 0 ||
-              target.index >= board.crossSections.length - 1) {
+          if (target.index <= 0 || target.index >= board.crossSections.length - 1) {
             throw new Error('Invalid cross-section index');
           }
           commit(
             enforceJunctions(withSpline(board, target, spline), target),
-            'Claude: Replace cross-section'
+            'Claude: Replace cross-section',
           );
         } else {
-          editSpline(target, 'Claude: Replace curve', () =>
-            withSpline(board, target, spline)
-          );
+          editSpline(target, 'Claude: Replace curve', () => withSpline(board, target, spline));
         }
 
         set({ selection: null });
@@ -609,18 +606,14 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         const result = fitTargetVolume(board, liters);
 
         if (result.board !== board) {
-          record(
-            result.board,
-            refPoints,
-            'Claude: Target volume'
-          );
+          record(result.board, refPoints, 'Claude: Target volume');
           set({ selection: null });
         }
 
         return {
           before: result.before,
           after: result.after,
-          factor: result.factor
+          factor: result.factor,
         };
       },
 
@@ -743,4 +736,3 @@ export const createBoardStore = (): StoreApi<BoardState> =>
       },
     };
   });
-

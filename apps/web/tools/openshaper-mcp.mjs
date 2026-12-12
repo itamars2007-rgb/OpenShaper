@@ -1,15 +1,12 @@
 ﻿import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import {
-  ListToolsRequestSchema,
-  CallToolRequestSchema
-} from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import {
   FILE_TOOL_DEFINITIONS,
   FILE_TOOL_NAMES,
   boardFilesFromEnv,
   formatFileToolError,
-  handleFileTool
+  handleFileTool,
 } from './file-tools.mjs';
 
 // File tools run here in Node (no browser round trip). The store is created on
@@ -20,18 +17,15 @@ const getBoardFiles = () => (boardFiles ??= boardFilesFromEnv());
 const TRANSPORT_URL = process.env.OPENSHAPER_TRANSPORT_URL || 'http://127.0.0.1:47831';
 
 async function sendCommand(action, args = {}) {
-  const response = await fetch(
-    `${TRANSPORT_URL}/command`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Origin': 'http://localhost:5173'
-      },
-      body: JSON.stringify({ action, args }),
-      signal: AbortSignal.timeout(20000)
-    }
-  );
+  const response = await fetch(`${TRANSPORT_URL}/command`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: 'http://localhost:5173',
+    },
+    body: JSON.stringify({ action, args }),
+    signal: AbortSignal.timeout(20000),
+  });
 
   const data = await response.json();
 
@@ -44,77 +38,83 @@ async function sendCommand(action, args = {}) {
 
 const server = new Server(
   { name: 'openshaper', version: '1.0.0' },
-  { capabilities: { tools: {} } }
+  { capabilities: { tools: {} } },
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
     {
       name: 'set_target_volume',
-      description: 'Adjust surfboard volume in liters by modifying deck thickness and cross-section profiles. Preserves length, width, outline, bottom rocker, section positions and fin specifications. Calculated volume tolerance is 0.01 liters. One undo step. Rejects unsupported targets.',
+      description:
+        'Adjust surfboard volume in liters by modifying deck thickness and cross-section profiles. Preserves length, width, outline, bottom rocker, section positions and fin specifications. Calculated volume tolerance is 0.01 liters. One undo step. Rejects unsupported targets.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
         properties: {
           liters: {
             type: 'number',
-            exclusiveMinimum: 0
-          }
+            exclusiveMinimum: 0,
+          },
         },
-        required: ['liters']
-      }
+        required: ['liters'],
+      },
     },
     {
       name: 'get_templates',
       description: 'List native surfboard starting templates.',
       inputSchema: {
         type: 'object',
-        properties: {}
-      }
+        properties: {},
+      },
     },
     {
       name: 'create_board',
-      description: 'Create a new board from a native template. Replaces the active document and clears undo history. Ask the user to save the current board first. Requires browser confirmation.',
+      description:
+        'Create a new board from a native template. Replaces the active document and clears undo history. Ask the user to save the current board first. Requires browser confirmation.',
       inputSchema: {
         type: 'object',
         properties: {
           template: {
-            type: 'string', description: 'Exact template name returned by get_templates'
-          }
+            type: 'string',
+            description: 'Exact template name returned by get_templates',
+          },
         },
-        required: ['template']
-      }
+        required: ['template'],
+      },
     },
     {
       name: 'get_cross_sections',
-      description: 'List all cross-section indices and positions in cm from the tail. Read before editing sections.',
+      description:
+        'List all cross-section indices and positions in cm from the tail. Read before editing sections.',
       inputSchema: {
         type: 'object',
-        properties: {}
-      }
+        properties: {},
+      },
     },
     {
       name: 'add_cross_section',
-      description: 'Insert a native shape-preserving editable cross-section at a position in cm from the tail. Undoable.',
+      description:
+        'Insert a native shape-preserving editable cross-section at a position in cm from the tail. Undoable.',
       inputSchema: {
         type: 'object',
         properties: {
-          position: { type: 'number', exclusiveMinimum: 0 }
+          position: { type: 'number', exclusiveMinimum: 0 },
         },
-        required: ['position']
-      }
+        required: ['position'],
+      },
     },
     {
       name: 'move_cross_section',
-      description: 'Move an interior cross-section to a new position in cm from the tail. Read current indices first and verify the returned position.',
+      description:
+        'Move an interior cross-section to a new position in cm from the tail. Read current indices first and verify the returned position.',
       inputSchema: {
         type: 'object',
         properties: {
           index: { type: 'integer', minimum: 1 },
-          position: { type: 'number', exclusiveMinimum: 0 }
+          position: { type: 'number', exclusiveMinimum: 0 },
         },
-        required: ['index', 'position']
-      }
+        required: ['index', 'position'],
+      },
     },
     {
       name: 'delete_cross_section',
@@ -122,28 +122,30 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: {
         type: 'object',
         properties: {
-          index: { type: 'integer', minimum: 1 }
+          index: { type: 'integer', minimum: 1 },
         },
-        required: ['index']
-      }
+        required: ['index'],
+      },
     },
     {
       name: 'get_fins',
-      description: 'Read fin setup and all fin specifications. Lengths in cm, angles in degrees. Fin indices are zero-based.',
-      inputSchema: { type: 'object', properties: {} }
+      description:
+        'Read fin setup and all fin specifications. Lengths in cm, angles in degrees. Fin indices are zero-based.',
+      inputSchema: { type: 'object', properties: {} },
     },
     {
       name: 'set_fin_setup',
-      description: 'Set fin configuration. Changing setup creates native default fin specifications.',
+      description:
+        'Set fin configuration. Changing setup creates native default fin specifications.',
       inputSchema: {
         type: 'object',
         properties: {
           setup: {
-            enum: ['none','single','twin','thruster','quad','2+1','5-fin']
-          }
+            enum: ['none', 'single', 'twin', 'thruster', 'quad', '2+1', '5-fin'],
+          },
         },
-        required: ['setup']
-      }
+        required: ['setup'],
+      },
     },
     {
       name: 'set_fin_system',
@@ -152,11 +154,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         type: 'object',
         properties: {
           system: {
-            enum: ['glass-on','fcs-ii','fcs-x2','futures']
-          }
+            enum: ['glass-on', 'fcs-ii', 'fcs-x2', 'futures'],
+          },
         },
-        required: ['system']
-      }
+        required: ['system'],
+      },
     },
     {
       name: 'set_fin_symmetry',
@@ -164,14 +166,15 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: {
         type: 'object',
         properties: {
-          symmetrical: { type: 'boolean' }
+          symmetrical: { type: 'boolean' },
         },
-        required: ['symmetrical']
-      }
+        required: ['symmetrical'],
+      },
     },
     {
       name: 'update_fin',
-      description: 'Edit one fin by zero-based index. Distances in cm and angles in degrees. Read get_fins first. Symmetry may update the opposite fin too. Sweep is extra rake beyond the native profile.',
+      description:
+        'Edit one fin by zero-based index. Distances in cm and angles in degrees. Read get_fins first. Symmetry may update the opposite fin too. Sweep is extra rake beyond the native profile.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -188,25 +191,27 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
               toe: { type: 'number', minimum: -10, maximum: 15 },
               cant: { type: 'number', minimum: 0, maximum: 30 },
               profile: {
-                enum: ['thruster','single','noserider','keel']
+                enum: ['thruster', 'single', 'noserider', 'keel'],
               },
               foil: {
-                enum: ['flat','80/20','50/50']
-              }
-            }
-          }
+                enum: ['flat', '80/20', '50/50'],
+              },
+            },
+          },
         },
-        required: ['index','patch']
-      }
+        required: ['index', 'patch'],
+      },
     },
     {
       name: 'get_geometry',
-      description: 'Read complete editable surfboard geometry. Units are centimeters. Longitudinal x starts at the tail.',
-      inputSchema: { type: 'object', properties: {} }
+      description:
+        'Read complete editable surfboard geometry. Units are centimeters. Longitudinal x starts at the tail.',
+      inputSchema: { type: 'object', properties: {} },
     },
     {
       name: 'get_curve',
-      description: 'Read a Bezier curve including all knots, tangent handles, continuous/other flags and locks, plus its revision (pass it to replace_curve as expectedRevision) and knot count.',
+      description:
+        'Read a Bezier curve including all knots, tangent handles, continuous/other flags and locks, plus its revision (pass it to replace_curve as expectedRevision) and knot count.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -214,17 +219,18 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             type: 'object',
             properties: {
               kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
-              index: { type: 'integer', minimum: 0 }
+              index: { type: 'integer', minimum: 0 },
             },
-            required: ['kind']
-          }
+            required: ['kind'],
+          },
         },
-        required: ['target']
-      }
+        required: ['target'],
+      },
     },
     {
       name: 'replace_curve',
-      description: 'Replace an editable Bezier curve (outline incl. swallow tail, bottom/rocker, deck, or an interior cross-section). ' +
+      description:
+        'Replace an editable Bezier curve (outline incl. swallow tail, bottom/rocker, deck, or an interior cross-section). ' +
         'Units: cm. Read it with get_curve first. Knots that keep a "source" (index in the current curve) inherit every field ' +
         'you omit: end, handles (a moved end carries its handles), continuous, other and lock; "new" knots need end and both ' +
         'handles. Omitted sources are removed; sources must stay in order. Without any source (original call shape) knots are ' +
@@ -240,9 +246,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             type: 'object',
             properties: {
               kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
-              index: { type: 'integer', minimum: 0 }
+              index: { type: 'integer', minimum: 0 },
             },
-            required: ['kind']
+            required: ['kind'],
           },
           spline: {
             type: 'object',
@@ -256,9 +262,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                   additionalProperties: false,
                   properties: {
                     source: { anyOf: [{ type: 'integer', minimum: 0 }, { const: 'new' }] },
-                    end: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                    tangentToPrev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                    tangentToNext: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                    end: {
+                      type: 'object',
+                      properties: { x: { type: 'number' }, y: { type: 'number' } },
+                      required: ['x', 'y'],
+                    },
+                    tangentToPrev: {
+                      type: 'object',
+                      properties: { x: { type: 'number' }, y: { type: 'number' } },
+                      required: ['x', 'y'],
+                    },
+                    tangentToNext: {
+                      type: 'object',
+                      properties: { x: { type: 'number' }, y: { type: 'number' } },
+                      required: ['x', 'y'],
+                    },
                     continuous: { type: 'boolean' },
                     other: { type: 'boolean' },
                     lock: {
@@ -268,31 +286,41 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                           type: 'object',
                           additionalProperties: false,
                           properties: {
-                            prev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                            next: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] }
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
+                            prev: {
+                              type: 'object',
+                              properties: { x: { type: 'number' }, y: { type: 'number' } },
+                              required: ['x', 'y'],
+                            },
+                            next: {
+                              type: 'object',
+                              properties: { x: { type: 'number' }, y: { type: 'number' } },
+                              required: ['x', 'y'],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
             },
-            required: ['knots']
+            required: ['knots'],
           },
           expectedRevision: { type: 'string' },
           dryRun: { type: 'boolean' },
           allowInvalidResult: {
             type: 'boolean',
-            description: 'Accept a result that fails board checks (e.g. deck below bottom) as warnings; only for intermediate steps of a multi-curve rebuild.'
-          }
+            description:
+              'Accept a result that fails board checks (e.g. deck below bottom) as warnings; only for intermediate steps of a multi-curve rebuild.',
+          },
         },
-        required: ['target', 'spline']
-      }
+        required: ['target', 'spline'],
+      },
     },
     {
       name: 'edit_board_curves',
-      description: 'Apply several edits as ONE operation (atomic): replace curves (same target/spline as replace_curve) and ' +
+      description:
+        'Apply several edits as ONE operation (atomic): replace curves (same target/spline as replace_curve) and ' +
         'add / move / delete interior cross-sections, in order; section indices refer to the state after the previous ' +
         'operation. Use it whenever curves must change together, e.g. bottom and deck for a rocker change that keeps the ' +
         'foil: intermediate states may be invalid, only the final board is checked. The final board is validated with ' +
@@ -312,14 +340,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             items: {
               type: 'object',
               properties: {
-                op: { enum: ['replace_curve', 'add_cross_section', 'move_cross_section', 'delete_cross_section'] },
+                op: {
+                  enum: [
+                    'replace_curve',
+                    'add_cross_section',
+                    'move_cross_section',
+                    'delete_cross_section',
+                  ],
+                },
                 target: {
                   type: 'object',
                   properties: {
                     kind: { enum: ['outline', 'deck', 'bottom', 'crossSection'] },
-                    index: { type: 'integer', minimum: 0 }
+                    index: { type: 'integer', minimum: 0 },
                   },
-                  required: ['kind']
+                  required: ['kind'],
                 },
                 spline: {
                   type: 'object',
@@ -333,9 +368,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                         additionalProperties: false,
                         properties: {
                           source: { anyOf: [{ type: 'integer', minimum: 0 }, { const: 'new' }] },
-                          end: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                          tangentToPrev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                          tangentToNext: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
+                          end: {
+                            type: 'object',
+                            properties: { x: { type: 'number' }, y: { type: 'number' } },
+                            required: ['x', 'y'],
+                          },
+                          tangentToPrev: {
+                            type: 'object',
+                            properties: { x: { type: 'number' }, y: { type: 'number' } },
+                            required: ['x', 'y'],
+                          },
+                          tangentToNext: {
+                            type: 'object',
+                            properties: { x: { type: 'number' }, y: { type: 'number' } },
+                            required: ['x', 'y'],
+                          },
                           continuous: { type: 'boolean' },
                           other: { type: 'boolean' },
                           lock: {
@@ -345,23 +392,35 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                                 type: 'object',
                                 additionalProperties: false,
                                 properties: {
-                                  prev: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
-                                  next: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] }
-                                }
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
+                                  prev: {
+                                    type: 'object',
+                                    properties: { x: { type: 'number' }, y: { type: 'number' } },
+                                    required: ['x', 'y'],
+                                  },
+                                  next: {
+                                    type: 'object',
+                                    properties: { x: { type: 'number' }, y: { type: 'number' } },
+                                    required: ['x', 'y'],
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
                   },
-                  required: ['knots']
+                  required: ['knots'],
                 },
                 position: { type: 'number', description: 'cm from the tail (add/move)' },
-                index: { type: 'integer', minimum: 1, description: 'interior cross-section index (move/delete)' }
+                index: {
+                  type: 'integer',
+                  minimum: 1,
+                  description: 'interior cross-section index (move/delete)',
+                },
               },
-              required: ['op']
-            }
+              required: ['op'],
+            },
           },
           expectedRevisions: { type: 'object', additionalProperties: { type: 'string' } },
           dryRun: { type: 'boolean' },
@@ -374,38 +433,40 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
               maxWidthCm: { type: 'number', exclusiveMinimum: 0 },
               centerThicknessCm: { type: 'number', exclusiveMinimum: 0 },
               volumeL: { type: 'number', exclusiveMinimum: 0 },
-              volumeToleranceL: { type: 'number', exclusiveMinimum: 0 }
-            }
-          }
+              volumeToleranceL: { type: 'number', exclusiveMinimum: 0 },
+            },
+          },
         },
-        required: ['operations']
-      }
+        required: ['operations'],
+      },
     },
     {
       name: 'get_rail_presets',
       description: 'List native professional surfboard rail profiles.',
-      inputSchema: { type: 'object', properties: {} }
+      inputSchema: { type: 'object', properties: {} },
     },
     {
       name: 'apply_rail',
-      description: 'Apply a native rail preset to an interior cross-section. Read geometry and available presets first.',
+      description:
+        'Apply a native rail preset to an interior cross-section. Read geometry and available presets first.',
       inputSchema: {
         type: 'object',
         properties: {
           index: { type: 'integer', minimum: 1 },
-          preset: { type: 'string' }
+          preset: { type: 'string' },
         },
-        required: ['index', 'preset']
-      }
+        required: ['index', 'preset'],
+      },
     },
     {
       name: 'redo',
       description: 'Redo the last undone board edit.',
-      inputSchema: { type: 'object', properties: {} }
+      inputSchema: { type: 'object', properties: {} },
     },
     {
       name: 'get_board_metrics',
-      description: 'Read extended metrics of the open board (read-only). Units are in every field name ' +
+      description:
+        'Read extended metrics of the open board (read-only). Units are in every field name ' +
         '(Cm, Cm2, L); positions are cm from the tail tip; an imperial block gives exact inches and ' +
         'shaper display strings. Includes widths, thicknesses, stringer rocker (absolute and above its ' +
         'lowest point), the lowest point of the whole bottom surface (concave included), volume, ' +
@@ -414,11 +475,12 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         'convergence check, a station profile (T0..N0 per the geometry standard, plus wide point, ' +
         'max thickness and lowest point; out-of-range and overlapping stations flagged), and ' +
         'structure counts (sections, knots, locks, other flags, reference points, fins).',
-      inputSchema: { type: 'object', additionalProperties: false, properties: {} }
+      inputSchema: { type: 'object', additionalProperties: false, properties: {} },
     },
     {
       name: 'validate_board',
-      description: 'Validate the geometry of the open board against Board-Geometry-Standard §11 ' +
+      description:
+        'Validate the geometry of the open board against Board-Geometry-Standard §11 ' +
         '(read-only; never changes the board). Returns geometryStatus PASS / WARNING / FAIL, the ' +
         'qualifications that limit a PASS (critical checks that could not run, e.g. no targets given), ' +
         'and every check with code (S-structure, V-standard, M-mesh), type (E error / W warning / I info), ' +
@@ -441,20 +503,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
               volumeToleranceL: {
                 type: 'number',
                 exclusiveMinimum: 0,
-                description: 'Absolute volume tolerance in litres. Default ±1%; use 0.01 right after set_target_volume.'
-              }
-            }
-          }
-        }
-      }
+                description:
+                  'Absolute volume tolerance in litres. Default ±1%; use 0.01 right after set_target_volume.',
+              },
+            },
+          },
+        },
+      },
     },
     {
       name: 'get_board',
       description: 'Read the current surfboard dimensions, volume and rocker.',
       inputSchema: {
         type: 'object',
-        properties: {}
-      }
+        properties: {},
+      },
     },
     {
       name: 'resize_board',
@@ -464,21 +527,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {
           length: { type: 'number', minimum: 50, maximum: 600 },
           width: { type: 'number', minimum: 15, maximum: 120 },
-          thickness: { type: 'number', minimum: 1, maximum: 25 }
+          thickness: { type: 'number', minimum: 1, maximum: 25 },
         },
-        required: ['length', 'width', 'thickness']
-      }
+        required: ['length', 'width', 'thickness'],
+      },
     },
     {
       name: 'undo',
       description: 'Undo the last surfboard edit.',
       inputSchema: {
         type: 'object',
-        properties: {}
-      }
+        properties: {},
+      },
     },
-    ...FILE_TOOL_DEFINITIONS
-  ]
+    ...FILE_TOOL_DEFINITIONS,
+  ],
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -489,21 +552,44 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       try {
         const result = await handleFileTool(name, args, getBoardFiles(), { sendCommand });
         return {
-          content: [
-            { type: 'text', text: JSON.stringify(result, null, 2) }
-          ]
+          content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
         };
       } catch (error) {
         return {
           isError: true,
-          content: [
-            { type: 'text', text: formatFileToolError(error) }
-          ]
+          content: [{ type: 'text', text: formatFileToolError(error) }],
         };
       }
     }
 
-    if (!['get_board', 'resize_board', 'undo', 'redo', 'get_geometry', 'get_curve', 'replace_curve', 'get_rail_presets', 'apply_rail', 'get_fins', 'set_fin_setup', 'set_fin_system', 'set_fin_symmetry', 'update_fin', 'get_cross_sections', 'add_cross_section', 'move_cross_section', 'delete_cross_section', 'get_templates', 'create_board', 'set_target_volume', 'get_board_metrics', 'validate_board', 'edit_board_curves'].includes(name)) {
+    if (
+      ![
+        'get_board',
+        'resize_board',
+        'undo',
+        'redo',
+        'get_geometry',
+        'get_curve',
+        'replace_curve',
+        'get_rail_presets',
+        'apply_rail',
+        'get_fins',
+        'set_fin_setup',
+        'set_fin_system',
+        'set_fin_symmetry',
+        'update_fin',
+        'get_cross_sections',
+        'add_cross_section',
+        'move_cross_section',
+        'delete_cross_section',
+        'get_templates',
+        'create_board',
+        'set_target_volume',
+        'get_board_metrics',
+        'validate_board',
+        'edit_board_curves',
+      ].includes(name)
+    ) {
       throw new Error('Unknown tool');
     }
 
@@ -511,10 +597,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       for (const [key, min, max] of [
         ['length', 50, 600],
         ['width', 15, 120],
-        ['thickness', 1, 25]
+        ['thickness', 1, 25],
       ]) {
-        if (!Number.isFinite(args[key]) ||
-            args[key] < min || args[key] > max) {
+        if (!Number.isFinite(args[key]) || args[key] < min || args[key] > max) {
           throw new Error(`Invalid ${key}`);
         }
       }
@@ -523,22 +608,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const result = await sendCommand(name, args);
 
     return {
-      content: [
-        { type: 'text', text: JSON.stringify(result, null, 2) }
-      ]
+      content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
     };
   } catch (error) {
     return {
       isError: true,
-      content: [
-        { type: 'text', text: String(error.message) }
-      ]
+      content: [{ type: 'text', text: String(error.message) }],
     };
   }
 });
 
 await server.connect(new StdioServerTransport());
-
-
-
-

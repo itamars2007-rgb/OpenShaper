@@ -76,8 +76,7 @@ describe('deckZAt / bottomZAt', () => {
     expect(hasTailCutout(b.outline)).toBe(true);
 
     for (const x of [3, 6, 9, 12, 15]) {
-      const { yIn, yOut } =
-        yInOut(cachedOutlineSegments(b.outline), x);
+      const { yIn, yOut } = yInOut(cachedOutlineSegments(b.outline), x);
 
       expect(yIn).toBeGreaterThan(0);
       expect(yOut).toBeGreaterThan(yIn);
@@ -90,27 +89,20 @@ describe('deckZAt / bottomZAt', () => {
       for (const f of [0, 0.25, 0.5, 0.75]) {
         const y = yIn + (yOut - yIn) * f;
 
-        const expectedBottom =
-          valueAt(cs!.spline, y) + rocker;
+        const expectedBottom = valueAt(cs!.spline, y) + rocker;
 
-        const expectedDeck =
-          valueAtReverse(cs!.spline, y) + rocker;
+        const expectedDeck = valueAtReverse(cs!.spline, y) + rocker;
 
-        expect(bottomZAt(b, x, y))
-          .toBeCloseTo(expectedBottom, 4);
+        expect(bottomZAt(b, x, y)).toBeCloseTo(expectedBottom, 4);
 
-        expect(deckZAt(b, x, y))
-          .toBeCloseTo(expectedDeck, 4);
+        expect(deckZAt(b, x, y)).toBeCloseTo(expectedDeck, 4);
 
-        expect(deckZAt(b, x, y))
-          .toBeGreaterThan(bottomZAt(b, x, y));
+        expect(deckZAt(b, x, y)).toBeGreaterThan(bottomZAt(b, x, y));
       }
 
-      expect(bottomZAt(b, x, 0))
-        .toBeCloseTo(bottomZAt(b, x, yIn), 4);
+      expect(bottomZAt(b, x, 0)).toBeCloseTo(bottomZAt(b, x, yIn), 4);
 
-      expect(deckZAt(b, x, 0))
-        .toBeCloseTo(deckZAt(b, x, yIn), 4);
+      expect(deckZAt(b, x, 0)).toBeCloseTo(deckZAt(b, x, yIn), 4);
     }
   });
 });
@@ -163,4 +155,3 @@ describe('outlineInsetHalfWidthAt', () => {
     }
   });
 });
-

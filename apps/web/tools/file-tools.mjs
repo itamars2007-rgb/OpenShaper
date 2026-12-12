@@ -31,7 +31,11 @@ export const DEFAULT_BASE_DIR = 'C:\\Users\\itama\\Personal-Shaper';
 export function boardFilesFromEnv(env = process.env) {
   const baseDir = env.PS_BASE_DIR || DEFAULT_BASE_DIR;
   if (!path.isAbsolute(baseDir)) throw new Error('PS_BASE_DIR must be an absolute path');
-  return createBoardFiles({ baseDir, rootNames: DEFAULT_ROOT_NAMES, protectedFiles: PROTECTED_FILES });
+  return createBoardFiles({
+    baseDir,
+    rootNames: DEFAULT_ROOT_NAMES,
+    protectedFiles: PROTECTED_FILES,
+  });
 }
 
 export const FILE_TOOL_DEFINITIONS = Object.freeze([
@@ -103,7 +107,8 @@ const assertKnownArgs = (args, allowed) => {
     throw new BoardFileError('INVALID_ARGUMENT', 'Arguments must be an object');
   }
   for (const k of Object.keys(args)) {
-    if (!allowed.includes(k)) throw new BoardFileError('INVALID_ARGUMENT', `Unknown argument "${k}"`);
+    if (!allowed.includes(k))
+      throw new BoardFileError('INVALID_ARGUMENT', `Unknown argument "${k}"`);
   }
 };
 
@@ -114,7 +119,8 @@ const BRIDGE_ERROR = /^([A-Z][A-Z_]+): ([\s\S]*)$/;
  * arrive as "CODE: message"; a timeout means the app did not answer in time.
  */
 async function callBridge(sendCommand, action, args) {
-  if (typeof sendCommand !== 'function') throw new BoardFileError('NOT_READY', 'The OpenShaper bridge is not available');
+  if (typeof sendCommand !== 'function')
+    throw new BoardFileError('NOT_READY', 'The OpenShaper bridge is not available');
   try {
     return await sendCommand(action, args);
   } catch (e) {
@@ -154,7 +160,10 @@ export async function handleFileTool(name, args, files, { sendCommand } = {}) {
       const overwrite = optionalBoolean(args, 'overwrite');
       const createDirs = optionalBoolean(args, 'createDirs');
       if (args.expectedSha256 !== undefined && !overwrite) {
-        throw new BoardFileError('INVALID_ARGUMENT', 'expectedSha256 is only used with overwrite=true');
+        throw new BoardFileError(
+          'INVALID_ARGUMENT',
+          'expectedSha256 is only used with overwrite=true',
+        );
       }
       // Validate the destination before asking the app for anything.
       await files.resolve(args.path, { allowMissingDirs: createDirs });
@@ -172,7 +181,10 @@ export async function handleFileTool(name, args, files, { sendCommand } = {}) {
       try {
         mark = await callBridge(sendCommand, 'mark_saved', { token: doc.token });
       } catch (e) {
-        mark = { markedSaved: false, reason: e instanceof BoardFileError ? e.message : 'mark_saved failed' };
+        mark = {
+          markedSaved: false,
+          reason: e instanceof BoardFileError ? e.message : 'mark_saved failed',
+        };
       }
       return {
         ...written,
@@ -198,7 +210,13 @@ export async function handleFileTool(name, args, files, { sendCommand } = {}) {
         bytes: file.bytes,
         model: file.model,
         ...loaded,
-        units: { bytes: 'bytes', lengthCm: 'cm', widthCm: 'cm', thicknessCm: 'cm', volumeLiters: 'L' },
+        units: {
+          bytes: 'bytes',
+          lengthCm: 'cm',
+          widthCm: 'cm',
+          thicknessCm: 'cm',
+          volumeLiters: 'L',
+        },
       };
     }
     default:
@@ -209,7 +227,11 @@ export async function handleFileTool(name, args, files, { sendCommand } = {}) {
 /** Error text for the MCP client: the code and message only, no stack or absolute paths. */
 export function formatFileToolError(error) {
   if (error instanceof BoardFileError) {
-    return JSON.stringify({ error: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) });
+    return JSON.stringify({
+      error: error.code,
+      message: error.message,
+      ...(error.details ? { details: error.details } : {}),
+    });
   }
   return JSON.stringify({ error: 'INTERNAL', message: 'File operation failed' });
 }

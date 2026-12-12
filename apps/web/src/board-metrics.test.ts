@@ -38,12 +38,19 @@ const mesh = (positions: number[], indices: number[]): BoardMesh => ({
 
 describe('meshSurfaceArea (analytic oracles)', () => {
   test('unit square from two triangles', () => {
-    expect(meshSurfaceArea(mesh([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 1, 2, 0, 2, 3]))).toBeCloseTo(1, 12);
+    expect(
+      meshSurfaceArea(mesh([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], [0, 1, 2, 0, 2, 3])),
+    ).toBeCloseTo(1, 12);
   });
   test('closed unit cube = 6', () => {
     const p = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1];
     const f = [
-      [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7],
+      [0, 1, 2, 3],
+      [4, 5, 6, 7],
+      [0, 1, 5, 4],
+      [1, 2, 6, 5],
+      [2, 3, 7, 6],
+      [3, 0, 4, 7],
     ].flatMap(([a, b, c, d]) => [a!, b!, c!, a!, c!, d!]);
     expect(meshSurfaceArea(mesh(p, f))).toBeCloseTo(6, 12);
   });
@@ -133,7 +140,12 @@ describe('reference points and advanced fields are counted', () => {
     doc.referencePoints = [{ id: 'r1', plane: 'outline', x: 86, y: 26.51 }];
     const { board, referencePoints } = readBoardJson(JSON.stringify(doc));
     const m = computeBoardMetrics(board, referencePoints);
-    expect(m.structure).toMatchObject({ lockedKnots: 2, otherFlagKnots: 1, referencePoints: 1, interpolationType: 'sLinear' });
+    expect(m.structure).toMatchObject({
+      lockedKnots: 2,
+      otherFlagKnots: 1,
+      referencePoints: 1,
+      interpolationType: 'sLinear',
+    });
   });
 });
 
@@ -203,7 +215,10 @@ describe('Retro Fish: C2 metrics', () => {
     const low = m.stringerRocker.lowestPoint;
     expect(low.xFromTailCm).toBeCloseTo(80, 2);
     expect(Math.abs(low.heightCm)).toBeLessThan(1e-6);
-    expect(m.stringerRocker.aboveLowest.noseTipCm).toBeCloseTo(m.stringerRocker.noseTipCm - low.heightCm, 12);
+    expect(m.stringerRocker.aboveLowest.noseTipCm).toBeCloseTo(
+      m.stringerRocker.noseTipCm - low.heightCm,
+      12,
+    );
     for (let x = 0; x <= m.lengthCm; x += 0.25) {
       expect(getRockerAtPos(board, x)).toBeGreaterThanOrEqual(low.heightCm - 1e-9);
     }
@@ -216,7 +231,9 @@ describe('Retro Fish: C2 metrics', () => {
     expect(b.belowStringerAtSameXCm).toBeLessThan(0.6);
     expect(b.yFromStringerCm).toBeGreaterThan(15);
     // No cross-section sits there: it was found between sections.
-    const nearest = Math.min(...board.crossSections.map((c) => Math.abs(c.position - b.xFromTailCm)));
+    const nearest = Math.min(
+      ...board.crossSections.map((c) => Math.abs(c.position - b.xFromTailCm)),
+    );
     expect(nearest).toBeGreaterThan(1);
     expect(b.meshCheck.lowestVertexHeightCm).not.toBeNull();
     expect(Math.abs(b.heightCm - b.meshCheck.lowestVertexHeightCm!)).toBeLessThan(0.02);
@@ -270,14 +287,19 @@ const sanity = (name: string, m: BoardMetrics) => {
   expect(m.volumeCentroidFromTailCm, name).toBeLessThan(0.7 * m.lengthCm);
   expect(m.envelopeArea.valueCm2, name).toBeGreaterThan(2 * m.planformAreaCm2);
   expect(m.envelopeArea.relativeDifferenceToFineMesh, name).toBeLessThan(0.01);
-  expect(m.bottomSurfaceLowestPoint.heightCm, name).toBeLessThanOrEqual(m.stringerRocker.lowestPoint.heightCm + 1e-6);
+  expect(m.bottomSurfaceLowestPoint.heightCm, name).toBeLessThanOrEqual(
+    m.stringerRocker.lowestPoint.heightCm + 1e-6,
+  );
   const low = m.bottomSurfaceLowestPoint;
   expect(low.meshCheck.status, name).toBe('PASS');
   expect(Math.abs(low.meshCheck.deltaCm!), name).toBeLessThanOrEqual(low.meshCheck.toleranceCm);
   expect(low.xFromTailCm, name).toBeGreaterThanOrEqual(low.domain.xFromCm);
   expect(low.xFromTailCm, name).toBeLessThanOrEqual(low.domain.xToCm);
   const xs = m.stations.map((s) => s.xFromTailCm);
-  expect([...xs].sort((a, b) => a - b), name).toEqual(xs);
+  expect(
+    [...xs].sort((a, b) => a - b),
+    name,
+  ).toEqual(xs);
   for (const s of m.stations.filter((s) => s.inRange)) {
     expect(s.fullWidthCm!, `${name} ${s.id}`).toBeGreaterThanOrEqual(0);
     expect(s.thicknessCm!, `${name} ${s.id}`).toBeGreaterThan(0);
@@ -292,7 +314,10 @@ describe('other families (bundled templates)', () => {
       const before = JSON.stringify(board);
       const m = computeBoardMetrics(board);
       sanity(t.name, m);
-      expect(m.stations.every((s) => s.inRange), t.name).toBe(true);
+      expect(
+        m.stations.every((s) => s.inRange),
+        t.name,
+      ).toBe(true);
       expect(m.volumeL).toBeCloseTo(getVolume(board) / 1000, 12);
       expect(JSON.stringify(board)).toBe(before);
     });
@@ -327,7 +352,10 @@ describe('short boards: stations that cross or fall off', () => {
     const board = scaleBoard(short, 50 / getLength(short), 1, 1);
     const m = computeBoardMetrics(board);
     sanity('50 cm', m);
-    const out = m.stations.filter((s) => !s.inRange).map((s) => s.id).sort();
+    const out = m.stations
+      .filter((s) => !s.inRange)
+      .map((s) => s.id)
+      .sort();
     expect(out).toEqual(['N24', 'T24']);
     for (const s of m.stations.filter((s) => !s.inRange)) {
       expect(s.note).toMatch(/beyond the board/);

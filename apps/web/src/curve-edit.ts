@@ -115,10 +115,17 @@ export interface CurvePlan {
 
 // --- helpers -----------------------------------------------------------------
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const point = (v: unknown, what: string): Vec2 => {
-  if (!isObj(v) || typeof v.x !== 'number' || typeof v.y !== 'number' || !Number.isFinite(v.x) || !Number.isFinite(v.y))
+  if (
+    !isObj(v) ||
+    typeof v.x !== 'number' ||
+    typeof v.y !== 'number' ||
+    !Number.isFinite(v.x) ||
+    !Number.isFinite(v.y)
+  )
     throw new CurveEditError('INVALID_POINT', `${what} must be {x, y} with finite numbers`);
   if (Math.abs(v.x) > COORD_LIMIT_CM || Math.abs(v.y) > COORD_LIMIT_CM)
     throw new CurveEditError('INVALID_POINT', `${what} is beyond ±${COORD_LIMIT_CM} cm`);
@@ -139,28 +146,44 @@ const parseLock = (v: unknown, what: string): KnotLock | undefined => {
   if (v === null) return undefined;
   if (!isObj(v)) throw new CurveEditError('INVALID_LOCK', `${what} must be {prev?, next?} or null`);
   for (const k of Object.keys(v))
-    if (k !== 'prev' && k !== 'next') throw new CurveEditError('INVALID_LOCK', `${what} has unknown field "${k}"`);
+    if (k !== 'prev' && k !== 'next')
+      throw new CurveEditError('INVALID_LOCK', `${what} has unknown field "${k}"`);
   const lock = knotLock(
     v.prev === undefined ? undefined : direction(v.prev, `${what}.prev`),
     v.next === undefined ? undefined : direction(v.next, `${what}.next`),
   );
-  if (!lock) throw new CurveEditError('INVALID_LOCK', `${what} names no direction; use null to remove a lock`);
+  if (!lock)
+    throw new CurveEditError(
+      'INVALID_LOCK',
+      `${what} names no direction; use null to remove a lock`,
+    );
   return lock;
 };
 
 const same = (a: Vec2, b: Vec2) => a.x === b.x && a.y === b.y;
-const near = (a: Vec2, b: Vec2, tol = POSITION_TOLERANCE_CM) => Math.hypot(a.x - b.x, a.y - b.y) <= tol;
+const near = (a: Vec2, b: Vec2, tol = POSITION_TOLERANCE_CM) =>
+  Math.hypot(a.x - b.x, a.y - b.y) <= tol;
 const lockEqual = (a?: KnotLock, b?: KnotLock) =>
   (!a && !b) ||
-  (!!a && !!b && !!a.prev === !!b.prev && !!a.next === !!b.next &&
-    (!a.prev || same(a.prev, b.prev!)) && (!a.next || same(a.next, b.next!)));
+  (!!a &&
+    !!b &&
+    !!a.prev === !!b.prev &&
+    !!a.next === !!b.next &&
+    (!a.prev || same(a.prev, b.prev!)) &&
+    (!a.next || same(a.next, b.next!)));
 
 export const knotsEqual = (a: readonly Knot[], b: readonly Knot[]) =>
   a.length === b.length &&
   a.every((k, i) => {
     const o = b[i]!;
-    return same(k.end, o.end) && same(k.tangentToPrev, o.tangentToPrev) && same(k.tangentToNext, o.tangentToNext) &&
-      k.continuous === o.continuous && !!k.other === !!o.other && lockEqual(k.lock, o.lock);
+    return (
+      same(k.end, o.end) &&
+      same(k.tangentToPrev, o.tangentToPrev) &&
+      same(k.tangentToNext, o.tangentToNext) &&
+      k.continuous === o.continuous &&
+      !!k.other === !!o.other &&
+      lockEqual(k.lock, o.lock)
+    );
   });
 
 const hasAttributes = (k: Knot) => !!k.other || !!k.lock;
@@ -169,9 +192,16 @@ const hasAttributes = (k: Knot) => !!k.other || !!k.lock;
 export function curveRevision(s: Spline): string {
   const text = JSON.stringify(
     s.knots.map((k) => [
-      k.end.x, k.end.y, k.tangentToPrev.x, k.tangentToPrev.y, k.tangentToNext.x, k.tangentToNext.y,
-      k.continuous ? 1 : 0, k.other ? 1 : 0,
-      k.lock?.prev ? [k.lock.prev.x, k.lock.prev.y] : null, k.lock?.next ? [k.lock.next.x, k.lock.next.y] : null,
+      k.end.x,
+      k.end.y,
+      k.tangentToPrev.x,
+      k.tangentToPrev.y,
+      k.tangentToNext.x,
+      k.tangentToNext.y,
+      k.continuous ? 1 : 0,
+      k.other ? 1 : 0,
+      k.lock?.prev ? [k.lock.prev.x, k.lock.prev.y] : null,
+      k.lock?.next ? [k.lock.next.x, k.lock.next.y] : null,
     ]),
   );
   // cyrb53
@@ -230,19 +260,24 @@ export function structureViolations(kind: SplineTarget['kind'], knots: readonly 
   const xs = knots.map((k) => k.end.x);
   if (kind === 'deck' || kind === 'bottom') {
     for (let i = 1; i < xs.length; i++)
-      if (xs[i]! < xs[i - 1]!) v.push(`${kind}: knot ${i} end x (${xs[i]}) is behind knot ${i - 1} (${xs[i - 1]})`);
+      if (xs[i]! < xs[i - 1]!)
+        v.push(`${kind}: knot ${i} end x (${xs[i]}) is behind knot ${i - 1} (${xs[i - 1]})`);
   } else if (kind === 'outline') {
     let tip = 0;
     for (let i = 1; i < xs.length; i++) if (xs[i]! < xs[tip]!) tip = i;
     for (let i = 1; i <= tip; i++)
-      if (xs[i]! > xs[i - 1]!) v.push(`outline: tail-notch knot ${i} must not lie ahead of knot ${i - 1}`);
+      if (xs[i]! > xs[i - 1]!)
+        v.push(`outline: tail-notch knot ${i} must not lie ahead of knot ${i - 1}`);
     for (let i = tip + 1; i < xs.length; i++)
-      if (xs[i]! < xs[i - 1]!) v.push(`outline: knot ${i} end x (${xs[i]}) is behind knot ${i - 1} (${xs[i - 1]})`);
+      if (xs[i]! < xs[i - 1]!)
+        v.push(`outline: knot ${i} end x (${xs[i]}) is behind knot ${i - 1} (${xs[i - 1]})`);
     for (let i = 0; i < knots.length; i++)
-      if (knots[i]!.end.y < -POSITION_TOLERANCE_CM) v.push(`outline: knot ${i} has a negative half-width`);
+      if (knots[i]!.end.y < -POSITION_TOLERANCE_CM)
+        v.push(`outline: knot ${i} has a negative half-width`);
   } else {
     for (let i = 0; i < knots.length; i++)
-      if (knots[i]!.end.x < -POSITION_TOLERANCE_CM) v.push(`cross-section: knot ${i} lies across the stringer (x < 0)`);
+      if (knots[i]!.end.x < -POSITION_TOLERANCE_CM)
+        v.push(`cross-section: knot ${i} lies across the stringer (x < 0)`);
   }
   return v;
 }
@@ -250,19 +285,37 @@ export function structureViolations(kind: SplineTarget['kind'], knots: readonly 
 // --- plan --------------------------------------------------------------------------
 
 /** Decide the new knots. Pure; throws {@link CurveEditError}; never touches a board. */
-export function planCurveReplacement(current: Spline, kind: SplineTarget['kind'], input: unknown): CurvePlan {
+export function planCurveReplacement(
+  current: Spline,
+  kind: SplineTarget['kind'],
+  input: unknown,
+): CurvePlan {
   if (!isObj(input) || !Array.isArray(input.knots))
     throw new CurveEditError('INVALID_SPLINE', 'spline must be { knots: [...] }');
   const raw = input.knots as unknown[];
   if (raw.length < 2 || raw.length > MAX_KNOTS)
-    throw new CurveEditError('INVALID_SPLINE', `a curve needs 2..${MAX_KNOTS} knots, got ${raw.length}`);
+    throw new CurveEditError(
+      'INVALID_SPLINE',
+      `a curve needs 2..${MAX_KNOTS} knots, got ${raw.length}`,
+    );
   raw.forEach((k, i) => {
     if (!isObj(k)) throw new CurveEditError('INVALID_KNOT', `knot ${i} must be an object`);
     for (const f of Object.keys(k))
-      if (!['source', 'end', 'tangentToPrev', 'tangentToNext', 'continuous', 'other', 'lock'].includes(f))
+      if (
+        ![
+          'source',
+          'end',
+          'tangentToPrev',
+          'tangentToNext',
+          'continuous',
+          'other',
+          'lock',
+        ].includes(f)
+      )
         throw new CurveEditError('INVALID_KNOT', `knot ${i} has unknown field "${f}"`);
     for (const f of ['continuous', 'other'] as const)
-      if (k[f] !== undefined && typeof k[f] !== 'boolean') throw new CurveEditError('INVALID_KNOT', `knot ${i}.${f} must be a boolean`);
+      if (k[f] !== undefined && typeof k[f] !== 'boolean')
+        throw new CurveEditError('INVALID_KNOT', `knot ${i}.${f} must be a boolean`);
   });
   const items = raw as Record<string, unknown>[];
   const old = current.knots;
@@ -291,15 +344,32 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
       if (src === 'new') {
         const p = full(k, i);
         const lock = k.lock === undefined ? undefined : parseLock(k.lock, `knot ${i}.lock`);
-        out.push(knot(p.end, p.prev, p.next, (k.continuous as boolean | undefined) ?? true, (k.other as boolean | undefined) ?? false, lock));
+        out.push(
+          knot(
+            p.end,
+            p.prev,
+            p.next,
+            (k.continuous as boolean | undefined) ?? true,
+            (k.other as boolean | undefined) ?? false,
+            lock,
+          ),
+        );
         matches.push({ newIndex: i, source: null, how: 'new' });
         return;
       }
       if (typeof src !== 'number' || !Number.isInteger(src) || src < 0 || src >= old.length)
-        throw new CurveEditError('INVALID_SOURCE', `knot ${i}.source must be "new" or an index 0..${old.length - 1}`, { source: src });
-      if (used.has(src)) throw new CurveEditError('DUPLICATE_SOURCE', `knot ${i} reuses source ${src}`);
+        throw new CurveEditError(
+          'INVALID_SOURCE',
+          `knot ${i}.source must be "new" or an index 0..${old.length - 1}`,
+          { source: src },
+        );
+      if (used.has(src))
+        throw new CurveEditError('DUPLICATE_SOURCE', `knot ${i} reuses source ${src}`);
       if (src < last)
-        throw new CurveEditError('ORDER', `sources must keep the curve's order: knot ${i} names ${src} after ${last}`);
+        throw new CurveEditError(
+          'ORDER',
+          `sources must keep the curve's order: knot ${i} names ${src} after ${last}`,
+        );
       used.add(src);
       last = src;
       const o = old[src]!;
@@ -307,10 +377,25 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
       const dx = end.x - o.end.x;
       const dy = end.y - o.end.y;
       // A moved point carries its handles with it unless new handles are given.
-      const prev = k.tangentToPrev === undefined ? vec2(o.tangentToPrev.x + dx, o.tangentToPrev.y + dy) : point(k.tangentToPrev, `knot ${i}.tangentToPrev`);
-      const next = k.tangentToNext === undefined ? vec2(o.tangentToNext.x + dx, o.tangentToNext.y + dy) : point(k.tangentToNext, `knot ${i}.tangentToNext`);
+      const prev =
+        k.tangentToPrev === undefined
+          ? vec2(o.tangentToPrev.x + dx, o.tangentToPrev.y + dy)
+          : point(k.tangentToPrev, `knot ${i}.tangentToPrev`);
+      const next =
+        k.tangentToNext === undefined
+          ? vec2(o.tangentToNext.x + dx, o.tangentToNext.y + dy)
+          : point(k.tangentToNext, `knot ${i}.tangentToNext`);
       const lock = k.lock === undefined ? o.lock : parseLock(k.lock, `knot ${i}.lock`);
-      out.push(knot(end, prev, next, (k.continuous as boolean | undefined) ?? o.continuous, (k.other as boolean | undefined) ?? !!o.other, lock));
+      out.push(
+        knot(
+          end,
+          prev,
+          next,
+          (k.continuous as boolean | undefined) ?? o.continuous,
+          (k.other as boolean | undefined) ?? !!o.other,
+          lock,
+        ),
+      );
       matches.push({ newIndex: i, source: src, how: 'explicit' });
     });
   } else {
@@ -331,7 +416,9 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
       }
     });
     const matched = new Set(matchOf.filter((m): m is number => m !== null));
-    const lostWithAttributes = old.map((k, j) => ({ k, j })).filter(({ k, j }) => !matched.has(j) && hasAttributes(k));
+    const lostWithAttributes = old
+      .map((k, j) => ({ k, j }))
+      .filter(({ k, j }) => !matched.has(j) && hasAttributes(k));
     const unresolved = items
       .map((k, i) => ({ k, i }))
       .filter(({ i }) => matchOf[i] === null)
@@ -344,7 +431,11 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
         {
           unmatchedNewKnots: unresolved.map(({ i }) => i),
           duplicatePositionKnots: ambiguousDup,
-          oldKnotsWithLockOrOther: lostWithAttributes.map(({ k, j }) => ({ index: j, other: !!k.other, locked: !!k.lock })),
+          oldKnotsWithLockOrOther: lostWithAttributes.map(({ k, j }) => ({
+            index: j,
+            other: !!k.other,
+            locked: !!k.lock,
+          })),
         },
       );
     }
@@ -354,18 +445,42 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
       if (src !== null) {
         const o = old[src]!;
         const lock = k.lock === undefined ? o.lock : parseLock(k.lock, `knot ${i}.lock`);
-        out.push(knot(p.end, p.prev, p.next, (k.continuous as boolean | undefined) ?? o.continuous, (k.other as boolean | undefined) ?? !!o.other, lock));
+        out.push(
+          knot(
+            p.end,
+            p.prev,
+            p.next,
+            (k.continuous as boolean | undefined) ?? o.continuous,
+            (k.other as boolean | undefined) ?? !!o.other,
+            lock,
+          ),
+        );
         matches.push({ newIndex: i, source: src, how: 'position' });
       } else {
         const lock = k.lock === undefined ? undefined : parseLock(k.lock, `knot ${i}.lock`);
-        out.push(knot(p.end, p.prev, p.next, (k.continuous as boolean | undefined) ?? true, (k.other as boolean | undefined) ?? false, lock));
-        matches.push({ newIndex: i, source: null, how: k.other !== undefined && k.lock !== undefined ? 'explicit-attributes' : 'new' });
+        out.push(
+          knot(
+            p.end,
+            p.prev,
+            p.next,
+            (k.continuous as boolean | undefined) ?? true,
+            (k.other as boolean | undefined) ?? false,
+            lock,
+          ),
+        );
+        matches.push({
+          newIndex: i,
+          source: null,
+          how: k.other !== undefined && k.lock !== undefined ? 'explicit-attributes' : 'new',
+        });
       }
     });
   }
 
   // --- checks on the result ----------------------------------------------------------
-  const conflicts = out.map((k, i) => ({ i, sides: lockConflicts(k) })).filter((c) => c.sides.length);
+  const conflicts = out
+    .map((k, i) => ({ i, sides: lockConflicts(k) }))
+    .filter((c) => c.sides.length);
   if (conflicts.length)
     throw new CurveEditError(
       'LOCK_CONFLICT',
@@ -375,8 +490,11 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
   const before = structureViolations(kind, old);
   const after = structureViolations(kind, out);
   if (after.length) {
-    if (before.length === 0) throw new CurveEditError('INVALID_SHAPE', 'the new curve breaks its shape rules', after);
-    warnings.push(`the current curve already breaks shape rules; the edit is allowed: ${after.join('; ')}`);
+    if (before.length === 0)
+      throw new CurveEditError('INVALID_SHAPE', 'the new curve breaks its shape rules', after);
+    warnings.push(
+      `the current curve already breaks shape rules; the edit is allowed: ${after.join('; ')}`,
+    );
   }
   out.forEach((k, i) => {
     if (kinked(k)) warnings.push(`knot ${i} is continuous but its handles are not collinear`);
@@ -386,14 +504,17 @@ export function planCurveReplacement(current: Spline, kind: SplineTarget['kind']
   const removed = old.map((_, j) => j).filter((j) => !kept.has(j));
   for (const j of removed)
     if (hasAttributes(old[j]!))
-      warnings.push(`removed knot ${j} carried ${[old[j]!.other ? 'other' : '', old[j]!.lock ? 'lock' : ''].filter(Boolean).join(' and ')}`);
+      warnings.push(
+        `removed knot ${j} carried ${[old[j]!.other ? 'other' : '', old[j]!.lock ? 'lock' : ''].filter(Boolean).join(' and ')}`,
+      );
 
   return { knots: out, mode: withSource > 0 ? 'explicit' : 'legacy', matches, removed, warnings };
 }
 
 // --- apply -------------------------------------------------------------------------
 
-const targetName = (t: SplineTarget) => (t.kind === 'crossSection' ? `crossSection ${t.index}` : t.kind);
+const targetName = (t: SplineTarget) =>
+  t.kind === 'crossSection' ? `crossSection ${t.index}` : t.kind;
 
 function splinesOf(b: BezierBoard): { name: string; s: Spline }[] {
   return [
@@ -409,7 +530,11 @@ export function checkBoard(b: BezierBoard): { fatal: string[]; shape: string[] }
   const fatal: string[] = [];
   for (const { name, s } of splinesOf(b))
     for (const k of s.knots)
-      if (![k.end, k.tangentToPrev, k.tangentToNext].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+      if (
+        ![k.end, k.tangentToPrev, k.tangentToNext].every(
+          (p) => Number.isFinite(p.x) && Number.isFinite(p.y),
+        )
+      ) {
         fatal.push(`${name} has a non-finite point`);
         break;
       }
@@ -479,21 +604,38 @@ export function isolatedStore(state: BoardState): StoreApi<BoardState> {
  * is rethrown. A successful edit is one undo step; a dry run, or an edit that changes
  * nothing, leaves the history alone.
  */
-export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceCurveRequest): ReplaceCurveReport {
+export function applyCurveReplacement(
+  store: StoreApi<BoardState>,
+  req: ReplaceCurveRequest,
+): ReplaceCurveReport {
   if (!isObj(req)) throw new CurveEditError('INVALID_REQUEST', 'request must be an object');
   const state = store.getState();
   const board = state.board;
   if (!board) throw new CurveEditError('NO_BOARD', 'no board loaded');
-  if (state.editing) throw new CurveEditError('BUSY', 'an interactive edit is in progress in the app; finish it first');
+  if (state.editing)
+    throw new CurveEditError(
+      'BUSY',
+      'an interactive edit is in progress in the app; finish it first',
+    );
   const target = req.target as SplineTarget;
-  if (!isObj(target) || !['outline', 'deck', 'bottom', 'crossSection'].includes(target.kind as string))
-    throw new CurveEditError('INVALID_TARGET', 'target.kind must be outline, deck, bottom or crossSection');
+  if (
+    !isObj(target) ||
+    !['outline', 'deck', 'bottom', 'crossSection'].includes(target.kind as string)
+  )
+    throw new CurveEditError(
+      'INVALID_TARGET',
+      'target.kind must be outline, deck, bottom or crossSection',
+    );
   if (target.kind === 'crossSection') {
     const n = board.crossSections.length;
     if (!Number.isInteger(target.index) || target.index <= 0 || target.index >= n - 1)
-      throw new CurveEditError('INVALID_TARGET', `crossSection index must be 1..${n - 2} (0 and ${n - 1} are the tail/nose ends)`);
+      throw new CurveEditError(
+        'INVALID_TARGET',
+        `crossSection index must be 1..${n - 2} (0 and ${n - 1} are the tail/nose ends)`,
+      );
   }
-  if (req.dryRun !== undefined && typeof req.dryRun !== 'boolean') throw new CurveEditError('INVALID_REQUEST', 'dryRun must be a boolean');
+  if (req.dryRun !== undefined && typeof req.dryRun !== 'boolean')
+    throw new CurveEditError('INVALID_REQUEST', 'dryRun must be a boolean');
   const current = getTargetSpline(board, target);
   const revisionBefore = curveRevision(current);
   if (req.expectedRevision !== undefined && req.expectedRevision !== revisionBefore)
@@ -504,8 +646,12 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
 
   const plan = planCurveReplacement(current, target.kind, req.spline);
   const preserved = {
-    locks: plan.matches.filter((m) => m.source !== null && current.knots[m.source]!.lock && plan.knots[m.newIndex]!.lock).length,
-    otherFlags: plan.matches.filter((m) => m.source !== null && current.knots[m.source]!.other && plan.knots[m.newIndex]!.other).length,
+    locks: plan.matches.filter(
+      (m) => m.source !== null && current.knots[m.source]!.lock && plan.knots[m.newIndex]!.lock,
+    ).length,
+    otherFlags: plan.matches.filter(
+      (m) => m.source !== null && current.knots[m.source]!.other && plan.knots[m.newIndex]!.other,
+    ).length,
   };
   const base = {
     target: targetName(target),
@@ -565,7 +711,10 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
     }
     const applied = getTargetSpline(after, target);
     if (applied.knots.length !== plan.knots.length)
-      throw new CurveEditError('JUNCTION_REJECTED', 'the board junction rules changed the number of knots');
+      throw new CurveEditError(
+        'JUNCTION_REJECTED',
+        'the board junction rules changed the number of knots',
+      );
     const adjustedByJunctions: ReplaceCurveReport['adjustedByJunctions'] = [];
     applied.knots.forEach((k, i) => {
       const r = plan.knots[i]!;
@@ -574,15 +723,21 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
         ['tangentToPrev', r.tangentToPrev, k.tangentToPrev],
         ['tangentToNext', r.tangentToNext, k.tangentToNext],
       ] as const)
-        if (!near(a, b, 1e-9)) adjustedByJunctions.push({ knot: i, field, requested: a, applied: b });
+        if (!near(a, b, 1e-9))
+          adjustedByJunctions.push({ knot: i, field, requested: a, applied: b });
     });
     const lost = applied.knots
       .map((k, i) => ({ i, k, r: plan.knots[i]! }))
       .filter(({ k, r }) => !!k.other !== !!r.other || !lockEqual(k.lock, r.lock));
     if (lost.length)
-      throw new CurveEditError('ATTRIBUTES_LOST', 'the app dropped a lock or flag while applying', lost.map(({ i }) => i));
+      throw new CurveEditError(
+        'ATTRIBUTES_LOST',
+        'the app dropped a lock or flag while applying',
+        lost.map(({ i }) => i),
+      );
     const checks = checkBoard(after);
-    if (checks.fatal.length) throw new CurveEditError('POST_CHECK_FAILED', 'the edited board is not valid', checks.fatal);
+    if (checks.fatal.length)
+      throw new CurveEditError('POST_CHECK_FAILED', 'the edited board is not valid', checks.fatal);
     if (req.allowInvalidResult !== undefined && typeof req.allowInvalidResult !== 'boolean')
       throw new CurveEditError('INVALID_REQUEST', 'allowInvalidResult must be a boolean');
     const resultWarnings = [...plan.warnings];
@@ -598,13 +753,22 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
 
     const beforeAll = splinesOf(board);
     const alsoChanged = splinesOf(after)
-      .filter(({ name, s }) => name !== base.target && !knotsEqual(s.knots, beforeAll.find((b) => b.name === name)?.s.knots ?? []))
+      .filter(
+        ({ name, s }) =>
+          name !== base.target &&
+          !knotsEqual(s.knots, beforeAll.find((b) => b.name === name)?.s.knots ?? []),
+      )
       .map(({ name }) => name);
-    if (after.crossSections.length !== board.crossSections.length) alsoChanged.push('crossSection count');
+    if (after.crossSections.length !== board.crossSections.length)
+      alsoChanged.push('crossSection count');
     const sectionPositionsChanged =
       after.crossSections.length === board.crossSections.length
         ? after.crossSections
-            .map((c, index) => ({ index, before: board.crossSections[index]!.position, after: c.position }))
+            .map((c, index) => ({
+              index,
+              before: board.crossSections[index]!.position,
+              after: c.position,
+            }))
             .filter((c) => c.before !== c.after)
         : [];
 
@@ -631,10 +795,24 @@ export function applyCurveReplacement(store: StoreApi<BoardState>, req: ReplaceC
 
 /** get_curve's answer: the spline as before, plus its revision and knot count. */
 export function describeCurve(board: BezierBoard, target: SplineTarget) {
-  if (!isObj(target) || !['outline', 'deck', 'bottom', 'crossSection'].includes(target.kind as string))
-    throw new CurveEditError('INVALID_TARGET', 'target.kind must be outline, deck, bottom or crossSection');
-  if (target.kind === 'crossSection' && (!Number.isInteger(target.index) || target.index < 0 || target.index >= board.crossSections.length))
-    throw new CurveEditError('INVALID_TARGET', `crossSection index must be 0..${board.crossSections.length - 1}`);
+  if (
+    !isObj(target) ||
+    !['outline', 'deck', 'bottom', 'crossSection'].includes(target.kind as string)
+  )
+    throw new CurveEditError(
+      'INVALID_TARGET',
+      'target.kind must be outline, deck, bottom or crossSection',
+    );
+  if (
+    target.kind === 'crossSection' &&
+    (!Number.isInteger(target.index) ||
+      target.index < 0 ||
+      target.index >= board.crossSections.length)
+  )
+    throw new CurveEditError(
+      'INVALID_TARGET',
+      `crossSection index must be 0..${board.crossSections.length - 1}`,
+    );
   const s = getTargetSpline(board, target);
   return { ...s, revision: curveRevision(s), knotCount: s.knots.length };
 }

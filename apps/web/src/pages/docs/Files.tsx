@@ -21,7 +21,8 @@ export default function DocsFiles() {
     >
       <Section id="templates" title="Starter templates">
         <p>
-          Choose from original BoardCAD templates and custom OpenShaper designs, each containing editable board geometry.
+          Choose from original BoardCAD templates and custom OpenShaper designs, each containing
+          editable board geometry.
         </p>
         <Terms>
           {BOARD_TEMPLATES.map((t) => (
@@ -145,4 +146,3 @@ const TEMPLATE_NOTES: Record<string, string> = {
   Funboard: 'A mid-length, between a shortboard and a longboard.',
   Longboard: 'A traditional longboard outline and rocker.',
 };
-

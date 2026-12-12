@@ -8,7 +8,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { BoardFileError, createBoardFiles, parseRelPath, sha256 } from './board-files.mjs';
-import { FILE_TOOL_NAMES, formatFileToolError, handleFileTool, PROTECTED_FILES } from './file-tools.mjs';
+import {
+  FILE_TOOL_NAMES,
+  formatFileToolError,
+  handleFileTool,
+  PROTECTED_FILES,
+} from './file-tools.mjs';
 
 const ROOTS = ['Board-Library', 'Validation', 'Projects', 'Exports'];
 const isWindows = process.platform === 'win32';
@@ -32,7 +37,10 @@ const boardText = (model = 'Test Board', extra = {}) =>
 
 const rejects = async (promise, code) => {
   await assert.rejects(promise, (e) => {
-    assert.ok(e instanceof BoardFileError, `expected BoardFileError, got ${e && e.name}: ${e && e.message}`);
+    assert.ok(
+      e instanceof BoardFileError,
+      `expected BoardFileError, got ${e && e.name}: ${e && e.message}`,
+    );
     assert.equal(e.code, code, `expected ${code}, got ${e.code}: ${e.message}`);
     return true;
   });
@@ -53,16 +61,25 @@ before(async () => {
   await fsp.mkdir(path.join(base, 'Knowledge'), { recursive: true });
   await fsp.mkdir(path.join(base, 'Board-Library', '03-Retro-Fish'), { recursive: true });
   protectedText = boardText('Retro Fish - Twin Keel');
-  await fsp.writeFile(path.join(base, 'Board-Library', '03-Retro-Fish', 'retro-fish-twin-keel_v1.0.built.board'), protectedText);
+  await fsp.writeFile(
+    path.join(base, 'Board-Library', '03-Retro-Fish', 'retro-fish-twin-keel_v1.0.built.board'),
+    protectedText,
+  );
   await fsp.writeFile(path.join(base, 'Validation', 'retro-fish-twin-keel.board'), protectedText);
   await fsp.writeFile(path.join(base, 'Validation', 'note.md'), '# not a board');
   await fsp.writeFile(path.join(base, 'Projects', 'broken.board'), '{ not json');
-  await fsp.writeFile(path.join(base, 'Knowledge', 'secret.board'), boardText('outside allowed roots'));
+  await fsp.writeFile(
+    path.join(base, 'Knowledge', 'secret.board'),
+    boardText('outside allowed roots'),
+  );
   await fsp.writeFile(path.join(outside, 'evil.board'), boardText('evil'));
   files = createBoardFiles({
     baseDir: base,
     rootNames: ROOTS,
-    protectedFiles: PROTECTED_FILES.map((p) => ({ ...p, sha256: sha256(Buffer.from(protectedText)) })),
+    protectedFiles: PROTECTED_FILES.map((p) => ({
+      ...p,
+      sha256: sha256(Buffer.from(protectedText)),
+    })),
     maxBytes: 64 * 1024,
   });
 });
@@ -95,16 +112,25 @@ describe('parseRelPath (pure validation)', () => {
   ];
   for (const [p, code] of bad) {
     test(`rejects ${JSON.stringify(p)}`, () => {
-      assert.throws(() => parseRelPath(p, ROOTS), (e) => e.code === code);
+      assert.throws(
+        () => parseRelPath(p, ROOTS),
+        (e) => e.code === code,
+      );
     });
   }
   test('rejects non-strings', () => {
     for (const v of [undefined, null, 5, {}, ['Board-Library']]) {
-      assert.throws(() => parseRelPath(v, ROOTS), (e) => e.code === 'INVALID_PATH');
+      assert.throws(
+        () => parseRelPath(v, ROOTS),
+        (e) => e.code === 'INVALID_PATH',
+      );
     }
   });
   test('rejects overlong paths', () => {
-    assert.throws(() => parseRelPath(`Board-Library/${'a'.repeat(500)}.board`, ROOTS), (e) => e.code === 'INVALID_PATH');
+    assert.throws(
+      () => parseRelPath(`Board-Library/${'a'.repeat(500)}.board`, ROOTS),
+      (e) => e.code === 'INVALID_PATH',
+    );
   });
   test('accepts a normal path and normalizes the root name case', () => {
     const r = parseRelPath('board-library/03-Retro-Fish/x.board', ROOTS);
@@ -138,7 +164,10 @@ describe('list', () => {
   });
   test('folder filter and invalid folder', async () => {
     const { files: list } = await files.list({ folder: 'Projects' });
-    assert.deepEqual(list.map((f) => f.path), ['Projects/broken.board']);
+    assert.deepEqual(
+      list.map((f) => f.path),
+      ['Projects/broken.board'],
+    );
     await rejects(files.list({ folder: 'Knowledge' }), 'ROOT_NOT_ALLOWED');
     await rejects(files.list({ folder: 'Projects/sub' }), 'INVALID_PATH');
     await rejects(files.list({ folder: '../outside' }), 'INVALID_PATH');
@@ -172,8 +201,28 @@ describe('read', () => {
   });
   test('refuses documents that are not OpenShaper boards', async () => {
     const cases = [
-      ['wrongformat.board', JSON.stringify({ format: 'x', version: 2, outline: [], bottom: [], deck: [], crossSections: [] })],
-      ['future.board', JSON.stringify({ format: 'openshaper', version: 99, outline: [], bottom: [], deck: [], crossSections: [] })],
+      [
+        'wrongformat.board',
+        JSON.stringify({
+          format: 'x',
+          version: 2,
+          outline: [],
+          bottom: [],
+          deck: [],
+          crossSections: [],
+        }),
+      ],
+      [
+        'future.board',
+        JSON.stringify({
+          format: 'openshaper',
+          version: 99,
+          outline: [],
+          bottom: [],
+          deck: [],
+          crossSections: [],
+        }),
+      ],
       ['missing.board', JSON.stringify({ format: 'openshaper', version: 2, outline: [] })],
       ['array.board', '[]'],
     ];
@@ -212,16 +261,40 @@ describe('write', () => {
   });
   test('overwrite needs a matching expectedSha256', async () => {
     const cur = sha256(await fsp.readFile(path.join(base, 'Projects', 'new.board')));
-    await rejects(files.write('Projects/new.board', boardText('X'), { overwrite: true }), 'HASH_REQUIRED');
-    await rejects(files.write('Projects/new.board', boardText('X'), { overwrite: true, expectedSha256: 'abc' }), 'HASH_REQUIRED');
-    await rejects(files.write('Projects/new.board', boardText('X'), { overwrite: true, expectedSha256: '0'.repeat(64) }), 'HASH_MISMATCH');
-    await rejects(files.write('Projects/new.board', boardText('X'), { overwrite: 'true', expectedSha256: cur }), 'INVALID_ARGUMENT');
-    const r = await files.write('Projects/new.board', boardText('Replaced'), { overwrite: true, expectedSha256: cur });
+    await rejects(
+      files.write('Projects/new.board', boardText('X'), { overwrite: true }),
+      'HASH_REQUIRED',
+    );
+    await rejects(
+      files.write('Projects/new.board', boardText('X'), { overwrite: true, expectedSha256: 'abc' }),
+      'HASH_REQUIRED',
+    );
+    await rejects(
+      files.write('Projects/new.board', boardText('X'), {
+        overwrite: true,
+        expectedSha256: '0'.repeat(64),
+      }),
+      'HASH_MISMATCH',
+    );
+    await rejects(
+      files.write('Projects/new.board', boardText('X'), { overwrite: 'true', expectedSha256: cur }),
+      'INVALID_ARGUMENT',
+    );
+    const r = await files.write('Projects/new.board', boardText('Replaced'), {
+      overwrite: true,
+      expectedSha256: cur,
+    });
     assert.equal(r.overwritten, true);
     assert.equal(r.model, 'Replaced');
   });
   test('overwrite of a missing file is refused', async () => {
-    await rejects(files.write('Projects/none.board', boardText(), { overwrite: true, expectedSha256: '0'.repeat(64) }), 'NOT_FOUND');
+    await rejects(
+      files.write('Projects/none.board', boardText(), {
+        overwrite: true,
+        expectedSha256: '0'.repeat(64),
+      }),
+      'NOT_FOUND',
+    );
   });
   test('protected Retro Fish files are never written, by any spelling', async () => {
     const h = sha256(Buffer.from(protectedText));
@@ -230,14 +303,23 @@ describe('write', () => {
       'Board-Library/03-Retro-Fish/retro-fish-twin-keel_v1.0.built.board',
       'validation/RETRO-FISH-TWIN-KEEL.board',
     ]) {
-      await rejects(files.write(p, boardText('evil'), { overwrite: true, expectedSha256: h }), 'PROTECTED');
+      await rejects(
+        files.write(p, boardText('evil'), { overwrite: true, expectedSha256: h }),
+        'PROTECTED',
+      );
       await rejects(files.write(p, boardText('evil')), 'PROTECTED');
     }
-    assert.equal(await fsp.readFile(path.join(base, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'), protectedText);
+    assert.equal(
+      await fsp.readFile(path.join(base, 'Validation', 'retro-fish-twin-keel.board'), 'utf8'),
+      protectedText,
+    );
   });
   test('refuses invalid or oversized content and leaves nothing behind', async () => {
     await rejects(files.write('Projects/bad.board', '{oops'), 'INVALID_CONTENT');
-    await rejects(files.write('Projects/bad.board', JSON.stringify({ format: 'openshaper', version: 2 })), 'INVALID_CONTENT');
+    await rejects(
+      files.write('Projects/bad.board', JSON.stringify({ format: 'openshaper', version: 2 })),
+      'INVALID_CONTENT',
+    );
     await rejects(files.write('Projects/bad.board', 42), 'INVALID_CONTENT');
     await rejects(files.write('Projects/big.board', boardText('x'.repeat(70 * 1024))), 'TOO_LARGE');
     const names = await fsp.readdir(path.join(base, 'Projects'));
@@ -252,7 +334,9 @@ describe('write', () => {
   });
   test('missing folders are refused unless createDirs, and created inside the root', async () => {
     await rejects(files.write('Projects/new-dir/a.board', boardText()), 'NOT_FOUND');
-    const r = await files.write('Projects/new-dir/sub/a.board', boardText('nested'), { createDirs: true });
+    const r = await files.write('Projects/new-dir/sub/a.board', boardText('nested'), {
+      createDirs: true,
+    });
     assert.equal(r.path, 'Projects/new-dir/sub/a.board');
   });
 });
@@ -277,7 +361,10 @@ describe('links and junctions', () => {
     assert.ok(!list.some((f) => f.path.includes('evil')));
     await rejects(files.read('Projects/escape/evil.board'), 'LINK_NOT_ALLOWED');
     await rejects(files.write('Projects/escape/new.board', boardText()), 'LINK_NOT_ALLOWED');
-    await rejects(files.write('Projects/escape/deep/new.board', boardText(), { createDirs: true }), 'LINK_NOT_ALLOWED');
+    await rejects(
+      files.write('Projects/escape/deep/new.board', boardText(), { createDirs: true }),
+      'LINK_NOT_ALLOWED',
+    );
     assert.deepEqual((await fsp.readdir(outside)).sort(), ['evil.board']);
     await fsp.rm(link, { recursive: false, force: true }).catch(() => fsp.unlink(link));
   });
@@ -286,7 +373,8 @@ describe('links and junctions', () => {
     const altBase = path.join(tmp, 'alt-base');
     await fsp.mkdir(altBase, { recursive: true });
     const type = isWindows ? 'junction' : 'dir';
-    if (!(await tryLink(outside, path.join(altBase, 'Projects'), type))) return t.skip('cannot create directory links here');
+    if (!(await tryLink(outside, path.join(altBase, 'Projects'), type)))
+      return t.skip('cannot create directory links here');
     const alt = createBoardFiles({ baseDir: altBase, rootNames: ROOTS });
     await rejects(alt.read('Projects/evil.board'), 'LINK_NOT_ALLOWED');
     await rejects(alt.write('Projects/x.board', boardText()), 'LINK_NOT_ALLOWED');
@@ -294,10 +382,14 @@ describe('links and junctions', () => {
 
   test('a file link is refused for read and overwrite', async (t) => {
     const link = path.join(base, 'Exports', 'link.board');
-    if (!(await tryLink(path.join(outside, 'evil.board'), link, 'file'))) return t.skip('cannot create file links here (needs Developer Mode on Windows)');
+    if (!(await tryLink(path.join(outside, 'evil.board'), link, 'file')))
+      return t.skip('cannot create file links here (needs Developer Mode on Windows)');
     await rejects(files.read('Exports/link.board'), 'LINK_NOT_ALLOWED');
     const h = sha256(await fsp.readFile(path.join(outside, 'evil.board')));
-    await rejects(files.write('Exports/link.board', boardText(), { overwrite: true, expectedSha256: h }), 'LINK_NOT_ALLOWED');
+    await rejects(
+      files.write('Exports/link.board', boardText(), { overwrite: true, expectedSha256: h }),
+      'LINK_NOT_ALLOWED',
+    );
     assert.match(await fsp.readFile(path.join(outside, 'evil.board'), 'utf8'), /evil/);
     await fsp.unlink(link);
   });
@@ -310,7 +402,10 @@ describe('MCP adapter (file-tools)', () => {
   test('list_saved_boards returns units and files', async () => {
     const r = await handleFileTool('list_saved_boards', { folder: 'Validation' }, files);
     assert.equal(r.units.bytes, 'bytes');
-    assert.deepEqual(r.files.map((f) => f.path), ['Validation/retro-fish-twin-keel.board']);
+    assert.deepEqual(
+      r.files.map((f) => f.path),
+      ['Validation/retro-fish-twin-keel.board'],
+    );
   });
   test('rejects unknown arguments and non-object arguments', async () => {
     await rejects(handleFileTool('list_saved_boards', { path: '../x' }, files), 'INVALID_ARGUMENT');
@@ -318,12 +413,19 @@ describe('MCP adapter (file-tools)', () => {
     await rejects(handleFileTool('list_saved_boards', [], files), 'INVALID_ARGUMENT');
   });
   test('errors are reported without stacks or absolute paths', () => {
-    const msg = formatFileToolError(new BoardFileError('EXISTS', 'File already exists: Projects/x.board', { sha256: 'a' }));
-    assert.deepEqual(JSON.parse(msg), { error: 'EXISTS', message: 'File already exists: Projects/x.board', details: { sha256: 'a' } });
+    const msg = formatFileToolError(
+      new BoardFileError('EXISTS', 'File already exists: Projects/x.board', { sha256: 'a' }),
+    );
+    assert.deepEqual(JSON.parse(msg), {
+      error: 'EXISTS',
+      message: 'File already exists: Projects/x.board',
+      details: { sha256: 'a' },
+    });
     const internal = JSON.parse(formatFileToolError(new Error(`ENOENT ${tmp}`)));
     assert.deepEqual(internal, { error: 'INTERNAL', message: 'File operation failed' });
   });
   test('protected list matches the real Retro Fish hash', () => {
-    for (const p of PROTECTED_FILES) assert.equal(p.sha256, '1c1e183097ace015c15db29cc27e9f606e3a1207c2f5269e409bf4bf99165f2a');
+    for (const p of PROTECTED_FILES)
+      assert.equal(p.sha256, '1c1e183097ace015c15db29cc27e9f606e3a1207c2f5269e409bf4bf99165f2a');
   });
 });

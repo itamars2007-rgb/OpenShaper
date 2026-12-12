@@ -125,7 +125,11 @@ export function toBoardMeta(raw: unknown): BoardMeta {
  * exactly the text File > Save downloads. Shared with the Claude bridge's
  * save_board so both write identical bytes.
  */
-export function boardDocumentJson(board: BezierBoard, meta?: BoardMeta, refPoints?: RefPoints): string {
+export function boardDocumentJson(
+  board: BezierBoard,
+  meta?: BoardMeta,
+  refPoints?: RefPoints,
+): string {
   const metadata =
     meta && Object.values(meta).some(Boolean) ? (meta as Record<string, unknown>) : undefined;
   return writeBoardJson(board, metadata, refPoints);

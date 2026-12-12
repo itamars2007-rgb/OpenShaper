@@ -68,7 +68,8 @@ export function resetClaudeFilesForTest(): void {
 
 const requireHost = (): ClaudeFileHost => {
   if (!host) throw new ClaudeFileError('NOT_READY', 'The editor is not ready');
-  if (!host.isReady()) throw new ClaudeFileError('NOT_READY', 'The editor is still restoring its session');
+  if (!host.isReady())
+    throw new ClaudeFileError('NOT_READY', 'The editor is still restoring its session');
   return host;
 };
 
@@ -86,8 +87,13 @@ function currentDocument(h: ClaudeFileHost): string | null {
 export function documentState(): { hasBoard: boolean; unsaved: boolean; baselineKnown: boolean } {
   const h = requireHost();
   const cur = currentDocument(h);
-  if (cur === null) return { hasBoard: false, unsaved: false, baselineKnown: savedBaseline !== null };
-  return { hasBoard: true, unsaved: savedBaseline === null || cur !== savedBaseline, baselineKnown: savedBaseline !== null };
+  if (cur === null)
+    return { hasBoard: false, unsaved: false, baselineKnown: savedBaseline !== null };
+  return {
+    hasBoard: true,
+    unsaved: savedBaseline === null || cur !== savedBaseline,
+    baselineKnown: savedBaseline !== null,
+  };
 }
 
 const newToken = (): string =>
@@ -113,12 +119,16 @@ export function serializeForSave(): { token: string; json: string; model: string
  */
 export function markSaved(token: unknown): { markedSaved: boolean; reason?: string } {
   const h = requireHost();
-  if (typeof token !== 'string') throw new ClaudeFileError('INVALID_ARGUMENT', 'token must be a string');
+  if (typeof token !== 'string')
+    throw new ClaudeFileError('INVALID_ARGUMENT', 'token must be a string');
   const json = pendingSaves.get(token);
   pendingSaves.delete(token);
   if (json === undefined) return { markedSaved: false, reason: 'unknown or expired save token' };
   if (currentDocument(h) !== json) {
-    return { markedSaved: false, reason: 'the board changed after it was serialized; it is not marked saved' };
+    return {
+      markedSaved: false,
+      reason: 'the board changed after it was serialized; it is not marked saved',
+    };
   }
   savedBaseline = json;
   return { markedSaved: true };
@@ -161,7 +171,8 @@ export async function loadDocument(args: LoadDocumentArgs): Promise<{
     }
   }
   const expired = () => typeof args.expiresAt === 'number' && now() > args.expiresAt;
-  if (expired()) throw new ClaudeFileError('EXPIRED', 'The load request expired before it ran; nothing changed');
+  if (expired())
+    throw new ClaudeFileError('EXPIRED', 'The load request expired before it ran; nothing changed');
 
   const state = documentState();
   if (state.hasBoard && state.unsaved && !args.discardUnsaved) {
@@ -178,10 +189,16 @@ export async function loadDocument(args: LoadDocumentArgs): Promise<{
   try {
     opened = await openBoardFile(new File([args.text], args.name, { type: 'application/json' }));
   } catch (e) {
-    throw new ClaudeFileError('INVALID_CONTENT', `Could not open the board: ${(e as Error).message}`);
+    throw new ClaudeFileError(
+      'INVALID_CONTENT',
+      `Could not open the board: ${(e as Error).message}`,
+    );
   }
   const decision = decideImport(opened.warnings);
-  const warnings = [...decision.dropped, ...decision.info].map((w) => ({ severity: w.severity, message: w.message }));
+  const warnings = [...decision.dropped, ...decision.info].map((w) => ({
+    severity: w.severity,
+    message: w.message,
+  }));
   if (decision.action === 'confirm' && !args.acceptWarnings) {
     throw new ClaudeFileError(
       'IMPORT_WARNINGS',
@@ -190,10 +207,17 @@ export async function loadDocument(args: LoadDocumentArgs): Promise<{
     );
   }
   // Parsing is async: re-check the deadline and the unsaved state just before committing.
-  if (expired()) throw new ClaudeFileError('EXPIRED', 'The load request expired before it could be committed; nothing changed');
+  if (expired())
+    throw new ClaudeFileError(
+      'EXPIRED',
+      'The load request expired before it could be committed; nothing changed',
+    );
   const again = documentState();
   if (again.hasBoard && again.unsaved && !args.discardUnsaved) {
-    throw new ClaudeFileError('UNSAVED_CHANGES', 'The open board changed while the file was being read; nothing changed');
+    throw new ClaudeFileError(
+      'UNSAVED_CHANGES',
+      'The open board changed while the file was being read; nothing changed',
+    );
   }
 
   h.commitOpened(opened, args.name);

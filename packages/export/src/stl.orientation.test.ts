@@ -27,17 +27,39 @@ const polyline = (pts: readonly [number, number][]): Spline =>
     pts.map(([x, y], i) => {
       const [px, py] = pts[i - 1] ?? pts[i]!;
       const [nx, ny] = pts[i + 1] ?? pts[i]!;
-      return knot(vec2(x, y), vec2(x + (px - x) / 3, y + (py - y) / 3), vec2(x + (nx - x) / 3, y + (ny - y) / 3));
+      return knot(
+        vec2(x, y),
+        vec2(x + (px - x) / 3, y + (py - y) / 3),
+        vec2(x + (nx - x) / 3, y + (ny - y) / 3),
+      );
     }),
   );
 
 /** Blunt ends: constant half-width, rectangular sections (the caps carry real area). */
 const boxBoard = (): BezierBoard => {
-  const rect = (pos: number) => crossSection(pos, polyline([[0, 0], [20, 0], [20, 5], [0, 5]]));
+  const rect = (pos: number) =>
+    crossSection(
+      pos,
+      polyline([
+        [0, 0],
+        [20, 0],
+        [20, 5],
+        [0, 5],
+      ]),
+    );
   return board(
-    polyline([[0, 20], [100, 20]]),
-    polyline([[0, 0], [100, 0]]),
-    polyline([[0, 5], [100, 5]]),
+    polyline([
+      [0, 20],
+      [100, 20],
+    ]),
+    polyline([
+      [0, 0],
+      [100, 0],
+    ]),
+    polyline([
+      [0, 5],
+      [100, 5],
+    ]),
     [rect(0), rect(50), rect(100)],
     'controlPoint',
   );
@@ -46,7 +68,8 @@ const boxBoard = (): BezierBoard => {
 /** The test board with a swallow outline, so the export takes the kernel cutout path. */
 const swallowBoard = (): BezierBoard => {
   const b = makeTestBoard();
-  const third = (ax: number, ay: number, bx: number, by: number) => vec2(ax + (bx - ax) / 3, ay + (by - ay) / 3);
+  const third = (ax: number, ay: number, bx: number, by: number) =>
+    vec2(ax + (bx - ax) / 3, ay + (by - ay) / 3);
   const outline = splineFromKnots([
     knot(vec2(10, 0), vec2(10, 0), third(10, 0, 0, 12), false),
     knot(vec2(0, 12), third(0, 12, 10, 0), third(0, 12, 50, 25), false),
@@ -89,9 +112,14 @@ const inspect = (bytes: Uint8Array): StlReport => {
     const c = p[2]!;
     const u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
     const w = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
-    const cr = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!];
+    const cr = [
+      u[1]! * w[2]! - u[2]! * w[1]!,
+      u[2]! * w[0]! - u[0]! * w[2]!,
+      u[0]! * w[1]! - u[1]! * w[0]!,
+    ];
     volume += (a[0]! * cr[0]! + a[1]! * cr[1]! + a[2]! * cr[2]!) / 6;
-    if (Math.hypot(cr[0]!, cr[1]!, cr[2]!) > 1e-12 && nx * cr[0]! + ny * cr[1]! + nz * cr[2]! <= 0) disagree++;
+    if (Math.hypot(cr[0]!, cr[1]!, cr[2]!) > 1e-12 && nx * cr[0]! + ny * cr[1]! + nz * cr[2]! <= 0)
+      disagree++;
     const vs = p.map(([x, y, z]) => id(x, y, z));
     for (let e = 0; e < 3; e++) {
       const s = vs[e]!;
@@ -112,7 +140,14 @@ const inspect = (bytes: Uint8Array): StlReport => {
     else if (e.count > 2) nonManifoldEdges++;
     else if (e.balance !== 0) inconsistentEdges++;
   }
-  return { facets, boundaryEdges, nonManifoldEdges, inconsistentEdges, signedVolumeCm3: volume, normalsDisagreeingWithWinding: disagree };
+  return {
+    facets,
+    boundaryEdges,
+    nonManifoldEdges,
+    inconsistentEdges,
+    signedVolumeCm3: volume,
+    normalsDisagreeingWithWinding: disagree,
+  };
 };
 
 const cases: { name: string; make: () => BezierBoard; cutout: boolean }[] = [
