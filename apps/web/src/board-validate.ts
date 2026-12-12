@@ -426,7 +426,7 @@ function meshChecks(b: BezierBoard, budgetMs: number) {
     out.push({ code: 'M-01', title: 'Closed mesh: no open edges (board body)', type: 'E', status: body.boundaryEdges ? 'FAIL' : 'PASS', value: body.boundaryEdges, tolerance: '0', method });
     const finOpen = finShells.reduce((n, s) => n + s.boundaryEdges, 0);
     if (finShells.length)
-      out.push({ code: 'M-01f', title: 'Closed mesh: fin blade shells', type: 'W', status: finOpen ? 'WARNING' : 'PASS', value: { shells: finShells.length, openEdges: finOpen }, tolerance: '0', method, details: finOpen ? 'known kernel finding (buildFinBladeMesh); see Validation/08 finding 2' : undefined });
+      out.push({ code: 'M-01f', title: 'Closed mesh: fin blade shells', type: 'W', status: finOpen ? 'WARNING' : 'PASS', value: { shells: finShells.length, openEdges: finOpen }, tolerance: '0', method, details: finOpen ? 'a fin blade shell is open (buildFinBladeMesh)' : undefined });
     const nonManifold = stl.shells.reduce((n, s) => n + s.nonManifoldEdges, 0);
     out.push({ code: 'M-02', title: 'Manifold: no edge shared by more than two triangles', type: 'E', status: nonManifold ? 'FAIL' : 'PASS', value: nonManifold, tolerance: '0', method });
     const degenerate = stl.shells.reduce((n, s) => n + s.degenerateTriangles, 0);

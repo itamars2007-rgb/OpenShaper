@@ -48,12 +48,14 @@ describe('validateBoard on the templates', () => {
     });
   }
 
-  it('Retro Fish: WARNING only for the known open fin shells and their degenerate triangles', () => {
+  it('Retro Fish: PASS, the body and both keel fins are closed outward solids', () => {
     const r = validateBoard(retroFish());
-    expect(r.geometryStatus).toBe('WARNING');
-    expect(r.checks.filter((c) => c.status === 'FAIL')).toEqual([]);
-    expect(r.checks.filter((c) => c.status === 'WARNING').map((c) => c.code).sort()).toEqual(['M-01f', 'M-03']);
-    expect(check(r, 'M-01').status).toBe('PASS'); // the board body itself is closed
+    expect(r.checks.filter((c) => c.status === 'FAIL' || c.status === 'WARNING')).toEqual([]);
+    expect(r.geometryStatus).toBe('PASS');
+    expect(check(r, 'M-01').status).toBe('PASS');
+    expect(check(r, 'M-01f').status).toBe('PASS');
+    expect(check(r, 'M-01f').value).toEqual({ shells: 2, openEdges: 0 });
+    expect(check(r, 'M-03').status).toBe('PASS');
     expect(check(r, 'V-08').status).toBe('PASS');
     expect(check(r, 'V-09').status).toBe('PASS');
   });

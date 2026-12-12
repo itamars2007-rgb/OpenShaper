@@ -7,8 +7,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  FIN_PROFILES_LIST,
   SYSTEM_BOX,
   buildFinBladeMesh,
+  checkMesh,
+  trianglesFromMesh,
   board,
   crossSection,
   defaultFinConfig,
@@ -241,4 +244,23 @@ describe('buildFinBladeMesh', () => {
     const minZ = Math.min(...[...mesh.positions].filter((_, i) => i % 3 === 2));
     expect(minZ).toBeLessThan(fin!.surfaceZ);
   });
+
+  // An STL is only as good as its worst shell: every blade must be a closed, consistently
+  // outward solid with no zero-area faces — by index (weld 1e-9 cm), not by a lenient weld.
+  const setups = ['single', 'twin', 'thruster', 'quad', '2+1', '5-fin'] as const;
+  for (const setup of setups)
+    for (const foil of ['flat', '80/20', '50/50'] as const)
+      for (const profile of FIN_PROFILES_LIST)
+        it(`${setup} / ${foil} / ${profile}: every blade is a closed outward solid`, () => {
+          const cfg = defaultFinConfig(setup, 'futures');
+          const fins = resolveFins(makeBoard(), { ...cfg, fins: cfg.fins.map((f) => ({ ...f, foil, profile, cant: 6, toe: 3, sweep: 10 })) });
+          expect(fins.length).toBeGreaterThan(0);
+          for (const fin of fins) {
+            const r = checkMesh(trianglesFromMesh(buildFinBladeMesh(fin)), { weldCm: 1e-9 });
+            expect(r.shells).toHaveLength(1);
+            const s = r.shells[0]!;
+            expect({ open: s.boundaryEdges, nonManifold: s.nonManifoldEdges, inconsistent: s.inconsistentEdges, collapsed: s.collapsedTriangles, degenerate: s.degenerateTriangles }).toEqual({ open: 0, nonManifold: 0, inconsistent: 0, collapsed: 0, degenerate: 0 });
+            expect(s.signedVolumeCm3).toBeGreaterThan(0);
+          }
+        });
 });

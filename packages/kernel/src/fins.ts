@@ -501,9 +501,18 @@ export const buildFinBladeMesh = (fin: ResolvedFin): BoardMesh => {
     const taper = depthTaper(f);
     const oRow: number[] = [];
     const iRow: number[] = [];
-    for (let k = 0; k < FIN_CHORD_SAMPLES; k++) {
-      const p = k / (FIN_CHORD_SAMPLES - 1); // 0 = leading, 1 = trailing
+    const last = FIN_CHORD_SAMPLES - 1;
+    for (let k = 0; k <= last; k++) {
+      const p = k / last; // 0 = leading, 1 = trailing
       const along = uLead + (uTrail - uLead) * p;
+      if (k === 0 || k === last) {
+        // Zero thickness at the leading and trailing edges: one vertex shared by both
+        // skins, so the seam is closed by index and not only after a weld.
+        const edge = pushVert(positions, place(along, v, 0));
+        oRow.push(edge);
+        iRow.push(edge);
+        continue;
+      }
       const th = maxThickness * taper * foilThicknessAcross(p);
       oRow.push(pushVert(positions, place(along, v, outerFrac * th)));
       iRow.push(pushVert(positions, place(along, v, innerFrac * th)));
@@ -512,8 +521,8 @@ export const buildFinBladeMesh = (fin: ResolvedFin): BoardMesh => {
     inner.push(iRow);
   }
 
-  // Stitch the two skins (outer outward, inner reversed). Coincident leading/trailing
-  // edge verts (thickness → 0) auto-close the seam, the collapsed tip caps the top.
+  // Stitch the two skins (outer outward, inner reversed); they meet at the shared
+  // leading/trailing edge vertices.
   for (let j = 0; j < FIN_DEPTH_LEVELS - 1; j++) {
     for (let k = 0; k < FIN_CHORD_SAMPLES - 1; k++) {
       const o = outer;
@@ -524,11 +533,41 @@ export const buildFinBladeMesh = (fin: ResolvedFin): BoardMesh => {
       indices.push(n[j]![k]!, n[j + 1]![k]!, n[j + 1]![k + 1]!);
     }
   }
-  // Cap the base (j = 0) so the solid is closed: a strip between the outer and inner rows.
-  for (let k = 0; k < FIN_CHORD_SAMPLES - 1; k++) {
-    indices.push(outer[0]![k]!, inner[0]![k]!, inner[0]![k + 1]!);
-    indices.push(outer[0]![k]!, inner[0]![k + 1]!, outer[0]![k + 1]!);
+  // Cap the base (j = 0) and the tip (top row: the taper leaves ~18% thickness there, so
+  // it does not collapse on its own) with a strip between the outer and inner rows. At
+  // the two ends the skins share a vertex: emit only the triangle that is not degenerate.
+  const top = FIN_DEPTH_LEVELS - 1;
+  const capTri = (a: number, b: number, c: number, flip: boolean): void => {
+    if (a === b || b === c || a === c) return;
+    if (flip) indices.push(a, c, b);
+    else indices.push(a, b, c);
+  };
+  for (const [j, flip] of [[0, false], [top, true]] as const) {
+    const o = outer[j]!;
+    const n = inner[j]!;
+    for (let k = 0; k < FIN_CHORD_SAMPLES - 1; k++) {
+      capTri(o[k]!, n[k]!, n[k + 1]!, flip);
+      capTri(o[k]!, n[k + 1]!, o[k + 1]!, flip);
+    }
   }
+
+  // The along/lateral/down frame is right-handed on one side of the stringer and mirrored
+  // on the other (and for a centre fin), so the same winding faces outward on some fins
+  // and inward on others. Orient the closed solid outward: positive signed volume.
+  let volume6 = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3;
+    const ax = positions[a]!, ay = positions[a + 1]!, az = positions[a + 2]!;
+    const bx = positions[b]!, by = positions[b + 1]!, bz = positions[b + 2]!;
+    const cx = positions[c]!, cy = positions[c + 1]!, cz = positions[c + 2]!;
+    volume6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+  }
+  if (volume6 < 0)
+    for (let t = 0; t < indices.length; t += 3) {
+      const swap = indices[t + 1]!;
+      indices[t + 1] = indices[t + 2]!;
+      indices[t + 2] = swap;
+    }
 
   return finalizeMesh(positions, indices);
 };
