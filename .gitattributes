@@ -1,0 +1,6 @@
+# Byte-exact test data (Personal Shaper WP1, 2026-12-11).
+# The golden BoardCAD fixtures are compared byte for byte by the io tests, so the
+# working copy must hold exactly the committed bytes on every platform. -text
+# turns off end-of-line conversion for these files only; their committed
+# content does not change.
+docs/specs/golden/*.brd -text
