@@ -1,11 +1,11 @@
-﻿// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * What the documentation covers.
  *
  * This is the join between the app's features and `/docs`. Every entry claims
  * that a feature is documented on a particular page; `coverage.test.ts` then
- * checks that claim against the app's own definitions ג€” the fin unions, the
- * export formats, the shortcut table, the starter templates ג€” and fails when
+ * checks that claim against the app's own definitions — the fin unions, the
+ * export formats, the shortcut table, the starter templates — and fails when
  * something ships without an entry.
  *
  * What it buys: a feature can no longer be added *silently* undocumented. What it
@@ -40,7 +40,7 @@ export type FeatureKind =
 
 export interface DocEntry {
   /**
-   * Identifier as the app defines it ג€” a `FinSetup` value, an `ExportFormat`, a
+   * Identifier as the app defines it — a `FinSetup` value, an `ExportFormat`, a
    * template name, a shortcut id. Must match exactly; that's the whole point.
    */
   id: string;
