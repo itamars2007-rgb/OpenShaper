@@ -136,20 +136,23 @@ const stlFacets = (board: BezierBoard, opts: StlOptions): number[] => {
     const a = rings[j]!;
     const b = rings[j + 1]!;
     for (let r = 0; r < ringSteps; r++) {
-      // +y side
+      // +y side. Stations run tail→nose (+x) and the ring runs bottom-centre → rail →
+      // deck-centre, so the outward winding is a[r] → a[r+1] → b[r+1] → b[r]
+      // (e.g. on the bottom: (+y) × (+x) = −z, pointing out of the board). This
+      // matches the end caps below, so the hull is closed with one orientation.
       const p1 = a[r]!;
       const p2 = b[r]!;
       const p3 = b[r + 1]!;
       const p4 = a[r + 1]!;
-      writeFacet(out, p1, p2, p3);
-      writeFacet(out, p1, p3, p4);
+      writeFacet(out, p1, p3, p2);
+      writeFacet(out, p1, p4, p3);
       // mirrored -y side (reverse winding to keep normals outward)
       const m1 = { x: p1.x, y: -p1.y, z: p1.z };
       const m2 = { x: p2.x, y: -p2.y, z: p2.z };
       const m3 = { x: p3.x, y: -p3.y, z: p3.z };
       const m4 = { x: p4.x, y: -p4.y, z: p4.z };
-      writeFacet(out, m1, m3, m2);
-      writeFacet(out, m1, m4, m3);
+      writeFacet(out, m1, m2, m3);
+      writeFacet(out, m1, m3, m4);
     }
   }
 
