@@ -487,7 +487,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         'status, value, tolerance and method. Mesh topology and volume are checked on the STL the app ' +
         'exports; self-intersection is best effort on the display mesh (none found is not a proof). ' +
         'manufacturing is always NOT_RUN: a PASS is not a CNC-readiness assessment. Optional targets ' +
-        '(cm, litres) enable the V-01 dimension and volume checks.',
+        '(cm, litres) enable the V-01 dimension and volume checks. V-07c reports the bottom profile of ' +
+        'every interior section (type Flat / Single / Double / Vee / Rolled, depth in mm); with ' +
+        'targets.sections from the spec it warns when a section does not match, e.g. after apply_rail.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -505,6 +507,28 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                 exclusiveMinimum: 0,
                 description:
                   'Absolute volume tolerance in litres. Default ±1%; use 0.01 right after set_target_volume.',
+              },
+              sections: {
+                type: 'array',
+                maxItems: 50,
+                description:
+                  'Bottom shape per section from the spec (V-07c). Matched to the nearest section within ±2 cm. ' +
+                  'depthMm is the height above the chord for Double, else the depth at the tuck.',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    x: { type: 'number', description: 'Section position from the tail (cm)' },
+                    type: { type: 'string', enum: ['Flat', 'Single', 'Double', 'Vee', 'Rolled'] },
+                    depthMm: { type: 'number', minimum: 0 },
+                    toleranceMm: {
+                      type: 'number',
+                      exclusiveMinimum: 0,
+                      description: 'Default 0.5',
+                    },
+                  },
+                  required: ['x', 'type'],
+                },
               },
             },
           },

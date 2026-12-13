@@ -63,16 +63,73 @@ describe('validateBoard on the templates', () => {
     });
   }
 
-  it('Retro Fish: PASS, the body and both keel fins are closed outward solids', () => {
+  it('Retro Fish: only the planned concave warning, the body and both keel fins are closed outward solids', () => {
     const r = validateBoard(retroFish());
-    expect(r.checks.filter((c) => c.status === 'FAIL' || c.status === 'WARNING')).toEqual([]);
-    expect(r.geometryStatus).toBe('PASS');
+    // §13.2: the tail goes from a light vee to a single concave at 2.04 mm / 10 cm, over the
+    // 2 mm design threshold. A warning by design, never a failure.
+    expect(
+      r.checks.filter((c) => c.status === 'FAIL' || c.status === 'WARNING').map((c) => c.code),
+    ).toEqual(['V-07b']);
+    expect(r.geometryStatus).toBe('WARNING');
     expect(check(r, 'M-01').status).toBe('PASS');
     expect(check(r, 'M-01f').status).toBe('PASS');
     expect(check(r, 'M-01f').value).toEqual({ shells: 2, openEdges: 0 });
     expect(check(r, 'M-03').status).toBe('PASS');
     expect(check(r, 'V-08').status).toBe('PASS');
     expect(check(r, 'V-09').status).toBe('PASS');
+  });
+
+  it('Retro Fish concaves match the standard (§13.2): V-07b and the V-07c profile', () => {
+    const r = validateBoard(retroFish());
+    const b = check(r, 'V-07b');
+    const rates = (b.details as { rates: { from: number; to: number; mmPer10Cm: number }[] }).rates;
+    expect(rates).toHaveLength(4);
+    expect(rates[0]!.from).toBeCloseTo(0.84, 2);
+    expect(rates[0]!.to).toBeCloseTo(26.77, 2);
+    expect(Math.abs(rates[0]!.mmPer10Cm - 2.04)).toBeLessThanOrEqual(0.05);
+    for (const x of rates.slice(1)) expect(x.mmPer10Cm).toBeLessThanOrEqual(0.7);
+    const c = check(r, 'V-07c');
+    expect(c.status).toBe('INFO');
+    expect((c.details as { type: string }[]).map((s) => s.type)).toEqual([
+      'Vee',
+      'Single',
+      'Single',
+      'Single',
+      'Flat',
+    ]);
+  });
+
+  it('V-07c against target sections: PASS when they match, WARNING when they do not', () => {
+    const ok = validateBoard(retroFish(), [], {
+      targets: {
+        sections: [
+          { x: 27, type: 'Single', depthMm: 3.8 },
+          { x: 81.4, type: 'Single', depthMm: 4 },
+          { x: 162.8, type: 'Flat' },
+        ],
+      },
+    });
+    expect(check(ok, 'V-07c').status).toBe('PASS');
+    expect(check(ok, 'V-07c').type).toBe('W');
+
+    const bad = validateBoard(retroFish(), [], {
+      targets: {
+        sections: [
+          { x: 27, type: 'Double' },
+          { x: 81.4, type: 'Single', depthMm: 6 },
+          { x: 100, type: 'Single' },
+        ],
+      },
+    });
+    const v = check(bad, 'V-07c');
+    expect(v.status).toBe('WARNING');
+    const m = (v.details as { mismatches: string[] }).mismatches;
+    expect(m).toHaveLength(3);
+    expect(m[0]).toMatch(/Single, target Double/);
+    expect(m[1]).toMatch(/depth 4 mm, target 6/);
+    expect(m[2]).toMatch(/no section within/);
+    // Never a failure.
+    expect(bad.geometryStatus).not.toBe('FAIL');
   });
 
   it('Retro Fish matches the values recorded in the standard (§13): c = 0.549, one C1 knot of 18', () => {

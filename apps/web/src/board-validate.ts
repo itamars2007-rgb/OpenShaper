@@ -16,6 +16,8 @@
  */
 import { exportStl } from '@openshaper/export';
 import { readBoardJson, writeBoardJson } from '@openshaper/io';
+import { sectionProfile } from './section-profile';
+import type { BottomType } from './section-profile';
 import {
   checkMesh,
   csCenterThickness,
@@ -46,7 +48,7 @@ import {
 import { stringerLowestPoint } from './board-metrics';
 import { lockConflicts } from './curve-edit';
 
-export const STANDARD = 'Board-Geometry-Standard 1.4 §11';
+export const STANDARD = 'Board-Geometry-Standard 1.5 §11';
 
 /** Approved thresholds (Validation/08 §5) and standard tolerances (§11). */
 export const VALIDATE_LIMITS = Object.freeze({
@@ -68,6 +70,12 @@ export const VALIDATE_LIMITS = Object.freeze({
   displayMesh: Object.freeze({ lengthSteps: 120, ringSteps: 48 }),
   splineKnots: [2, 100] as const,
   junctionCm: 0.001,
+  /** V-07b: concave depth change per 10 cm of length (mm). */
+  concaveRateMmPer10Cm: 2,
+  /** V-07c: a target section matches the nearest section within this distance (cm). */
+  sectionMatchCm: 2,
+  /** V-07c: default depth tolerance against a target (mm). */
+  sectionDepthToleranceMm: 0.5,
 });
 
 export type CheckType = 'E' | 'W' | 'I';
@@ -93,6 +101,20 @@ export interface ValidateTargets {
   readonly volumeL?: number;
   /** Absolute volume tolerance in litres; default ±1% (±0.01 L after set_target_volume). */
   readonly volumeToleranceL?: number;
+  /**
+   * Bottom shape per section, from the spec (V-07c). Depth is compared with chordDevMm
+   * for a double concave and with |depthMm| otherwise.
+   */
+  readonly sections?: readonly SectionTarget[];
+}
+
+export interface SectionTarget {
+  /** Position of the section from the tail (cm); matched within ±2 cm. */
+  readonly x: number;
+  readonly type: BottomType;
+  readonly depthMm?: number;
+  /** Default ±0.5 mm. */
+  readonly toleranceMm?: number;
 }
 
 export interface ValidateOptions {
@@ -296,6 +318,104 @@ function structureChecks(b: BezierBoard, refPoints: RefPoints): ValidationCheck[
 }
 
 // ------------------------------------------------------------------ standard §11 (analytic)
+
+/** V-07b and V-07c: the bottom profile of every interior section (§7.3). */
+function concaveChecks(
+  b: BezierBoard,
+  targets: readonly SectionTarget[] | undefined,
+): ValidationCheck[] {
+  const L = VALIDATE_LIMITS;
+  const sections = b.crossSections.slice(1, -1).map((c) => ({
+    x: r4(c.position),
+    m: sectionProfile(c.spline.knots),
+  }));
+  const rows = sections.map(({ x, m }) =>
+    m.ok
+      ? {
+          x,
+          type: m.type,
+          profileMm: m.profileMm,
+          depthMm: m.depthMm,
+          lowestAt: m.lowestAt,
+          tuckAt: m.tuckAt,
+          monotonic: m.monotonic,
+          chordDevMm: m.chordDevMm,
+        }
+      : { x, notMeasured: m.reason },
+  );
+
+  const rates: { from: number; to: number; mmPer10Cm: number }[] = [];
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1]!;
+    const c = sections[i]!;
+    if (!a.m.ok || !c.m.ok || c.x === a.x) continue;
+    rates.push({
+      from: a.x,
+      to: c.x,
+      mmPer10Cm: r4((Math.abs(c.m.depthMm - a.m.depthMm) / (c.x - a.x)) * 10),
+    });
+  }
+  const steep = rates.filter((r) => r.mmPer10Cm > L.concaveRateMmPer10Cm);
+  const unmeasured = rows.filter((r) => 'notMeasured' in r).map((r) => r.x);
+
+  const out: ValidationCheck[] = [
+    {
+      code: 'V-07b',
+      title: 'Concave depth change ≤ 2 mm per 10 cm',
+      type: 'W',
+      status: steep.length ? 'WARNING' : rates.length ? 'PASS' : 'NOT_RUN',
+      value: rates.length ? Math.max(...rates.map((r) => r.mmPer10Cm)) : undefined,
+      tolerance: `≤ ${L.concaveRateMmPer10Cm} mm / 10 cm (design warning, not a failure)`,
+      method: 'signed depthMm (§7.3) between adjacent interior sections',
+      details: { rates, ...(unmeasured.length ? { notMeasured: unmeasured } : {}) },
+    },
+  ];
+
+  if (!targets?.length) {
+    out.push({
+      code: 'V-07c',
+      title: 'Concave profile across the section',
+      type: 'I',
+      status: 'INFO',
+      method: '§7.3: y at 0..0.9 of the half width, tuck at a 1-in-10 rise',
+      details: rows,
+    });
+    return out;
+  }
+
+  const mismatches: string[] = [];
+  for (const t of targets) {
+    let best: (typeof sections)[number] | undefined;
+    for (const s of sections) if (!best || Math.abs(s.x - t.x) < Math.abs(best.x - t.x)) best = s;
+    if (!best || Math.abs(best.x - t.x) > L.sectionMatchCm) {
+      mismatches.push(`x=${t.x}: no section within ±${L.sectionMatchCm} cm`);
+      continue;
+    }
+    if (!best.m.ok) {
+      mismatches.push(`x=${t.x}: section at ${best.x} not measured (${best.m.reason})`);
+      continue;
+    }
+    if (best.m.type !== t.type) {
+      mismatches.push(`x=${t.x}: ${best.m.type}, target ${t.type}`);
+      continue;
+    }
+    if (t.depthMm !== undefined) {
+      const got = t.type === 'Double' ? best.m.chordDevMm : Math.abs(best.m.depthMm);
+      const tol = t.toleranceMm ?? L.sectionDepthToleranceMm;
+      if (Math.abs(got - t.depthMm) > tol)
+        mismatches.push(`x=${t.x}: depth ${got} mm, target ${t.depthMm} ± ${tol} mm`);
+    }
+  }
+  out.push({
+    code: 'V-07c',
+    title: 'Concave profile across the section, against the target sections',
+    type: 'W',
+    status: mismatches.length ? 'WARNING' : 'PASS',
+    method: '§7.3 profile of the nearest section (±2 cm) against targets.sections',
+    details: { mismatches, sections: rows },
+  });
+  return out;
+}
 
 function analyticChecks(b: BezierBoard, targets: ValidateTargets | undefined): ValidationCheck[] {
   const L = VALIDATE_LIMITS;
@@ -506,21 +626,7 @@ function analyticChecks(b: BezierBoard, targets: ValidateTargets | undefined): V
     method: 'knot count of interior sections',
     details: v07a,
   });
-  out.push({
-    code: 'V-07b',
-    title: 'Concave depth change ≤ 2 mm per 10 cm',
-    type: 'W',
-    status: 'NOT_RUN',
-    method: 'not implemented',
-    details: 'concave depth is not measured yet (§7.3 definition to be implemented)',
-  });
-  out.push({
-    code: 'V-07c',
-    title: 'Concave profile across the section',
-    type: 'I',
-    status: 'NOT_RUN',
-    method: 'not implemented',
-  });
+  out.push(...concaveChecks(b, targets?.sections));
 
   // V-08 swallow
   if (!hasTailCutout(b.outline)) {

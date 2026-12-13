@@ -161,8 +161,18 @@ test('validate_board is declared read-only with optional targets, and fails clea
     'centerThicknessCm',
     'lengthCm',
     'maxWidthCm',
+    'sections',
     'volumeL',
     'volumeToleranceL',
+  ]);
+  const sections = def.inputSchema.properties.targets.properties.sections;
+  assert.deepEqual(sections.items.required, ['x', 'type']);
+  assert.deepEqual(sections.items.properties.type.enum, [
+    'Flat',
+    'Single',
+    'Double',
+    'Vee',
+    'Rolled',
   ]);
   assert.match(def.description, /read-only/);
   assert.match(def.description, /NOT_RUN/);
