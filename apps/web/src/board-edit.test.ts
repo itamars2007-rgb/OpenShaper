@@ -348,10 +348,13 @@ describe('edit_board_curves: refusals leave the document, history and selection 
     ).toBe('FINAL_STATE_INVALID');
   });
 
-  it('FINAL_STATE_INVALID: an inserted section with a kink (insertCrossSection at x=50 on the shortboard)', () => {
-    expect(refuse(() => {}, { operations: [{ op: 'add_cross_section', position: 50 }] })).toBe(
-      'FINAL_STATE_INVALID',
-    );
+  it('add_cross_section at x=50 on the shortboard is accepted (was FINAL_STATE_INVALID: a kink, fixed in WP8)', () => {
+    const store = storeWith(b);
+    const r = applyBoardEdit(store, { operations: [{ op: 'add_cross_section', position: 50 }] });
+    expect(r.changed).toBe(true);
+    const added = store.getState().board!.crossSections.find((c) => c.position === 50)!;
+    // Knot 3 is a corner in the section before x=50: the new section keeps it a corner.
+    expect(added.spline.knots[3]!.continuous).toBe(false);
   });
 
   it('DOCUMENT_CHANGED: the app edits the board while the edit is prepared', () => {

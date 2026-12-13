@@ -38,6 +38,7 @@ import {
   type Spline,
   type Vec2,
 } from '@openshaper/kernel';
+import { fixInsertedSection } from './section-insert-g1';
 
 /**
  * Pure editing helpers. The kernel is immutable, so every edit returns a NEW
@@ -506,8 +507,9 @@ export const insertCrossSection = (
   b: BezierBoard,
   position: number,
 ): { board: BezierBoard; index: number } | null => {
-  const cs = editableCrossSection(b, position);
-  if (!cs) return null;
+  const raw = editableCrossSection(b, position);
+  if (!raw) return null;
+  const cs = fixInsertedSection(b, raw).section; // Personal Shaper WP8: no kink on insert
   const list = [...b.crossSections, cs].sort((a, c) => a.position - c.position);
   return { board: withCrossSections(b, list), index: list.indexOf(cs) };
 };

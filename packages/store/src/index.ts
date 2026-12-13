@@ -42,3 +42,10 @@ export {
   type SplineTarget,
 } from './edits';
 export { selectSpecs, type BoardSpecs } from './selectors';
+export {
+  fixInsertedSection,
+  handleAngleDeg,
+  ALIGN_FROM_DEG,
+  CORNER_DEG,
+  type InsertFix,
+} from './section-insert-g1';
