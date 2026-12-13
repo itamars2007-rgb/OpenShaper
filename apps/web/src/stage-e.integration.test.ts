@@ -174,10 +174,9 @@ describe('stage E integration: every tool in sequence, undo after every step', (
         );
 
         // 3. set_target_volume (+2%).
-        // KNOWN FINDING (Validation/11): set_target_volume drops every lock on the deck
-        // (target-volume.ts strips them while scaling). Pinned here so a fix shows up as a
-        // test to update.
-        const lostByVolume = spec.name === 'locks-flags' ? ['deck[1].lock'] : [];
+        // Finding 4.1 (Validation/11), fixed in WP8: the deck locks survive, turned to the
+        // new handle directions. Nothing is lost any more.
+        const lostByVolume: string[] = [];
         count(
           step(
             store,
@@ -190,8 +189,20 @@ describe('stage E integration: every tool in sequence, undo after every step', (
               expect(
                 Math.abs(getVolume(store.getState().board!) / 1000 - target),
               ).toBeLessThanOrEqual(0.01);
-              for (const a of lostByVolume)
-                expect(attributes(store.getState().board!)).not.toContain(a);
+              if (spec.name === 'locks-flags') {
+                expect(attributes(store.getState().board!)).toContain('deck[1].lock');
+                const k = store.getState().board!.deck.knots[1]!;
+                for (const [dir, h] of [
+                  [k.lock?.prev, k.tangentToPrev],
+                  [k.lock?.next, k.tangentToNext],
+                ] as const) {
+                  if (!dir) continue;
+                  const len = Math.hypot(h.x - k.end.x, h.y - k.end.y);
+                  if (len < 1e-9) continue;
+                  expect(Math.abs((h.x - k.end.x) / len - dir.x)).toBeLessThan(1e-9);
+                  expect(Math.abs((h.y - k.end.y) / len - dir.y)).toBeLessThan(1e-9);
+                }
+              }
             },
             lostByVolume,
           ),

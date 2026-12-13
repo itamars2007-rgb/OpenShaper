@@ -6,8 +6,27 @@ import {
   splineFromKnots,
   adjustCrossSectionsToThicknessAndWidth,
   type BezierBoard,
+  type KnotLock,
   type Vec2,
 } from '@openshaper/kernel';
+
+/**
+ * A lock is a unit direction from the knot toward its handle. Scaling the deck changes
+ * that direction, so the lock turns with the handle rather than being dropped (finding
+ * 4.1, Validation/11). A handle collapsed onto its point keeps the direction it had.
+ */
+function turnLock(lock: KnotLock, end: Vec2, prev: Vec2, next: Vec2): KnotLock {
+  const dir = (handle: Vec2, old: Vec2): Vec2 => {
+    const dx = handle.x - end.x;
+    const dy = handle.y - end.y;
+    const len = Math.hypot(dx, dy);
+    return len > 1e-12 ? { x: dx / len, y: dy / len } : old;
+  };
+  return {
+    ...(lock.prev ? { prev: dir(prev, lock.prev) } : {}),
+    ...(lock.next ? { next: dir(next, lock.next) } : {}),
+  };
+}
 
 export function fitTargetVolume(original: BezierBoard, targetLiters: number) {
   if (!Number.isFinite(targetLiters) || targetLiters <= 0) throw new Error('Invalid target volume');
@@ -32,12 +51,15 @@ export function fitTargetVolume(original: BezierBoard, targetLiters: number) {
     };
 
     const knots = original.deck.knots.map((k) => {
-      const { lock: _lock, ...rest } = k; // deck locks are dropped (known finding, Validation/11)
+      const end = transform(k.end);
+      const tangentToPrev = transform(k.tangentToPrev);
+      const tangentToNext = transform(k.tangentToNext);
       return {
-        ...rest,
-        end: transform(k.end),
-        tangentToPrev: transform(k.tangentToPrev),
-        tangentToNext: transform(k.tangentToNext),
+        ...k,
+        end,
+        tangentToPrev,
+        tangentToNext,
+        ...(k.lock ? { lock: turnLock(k.lock, end, tangentToPrev, tangentToNext) } : {}),
       };
     });
 
