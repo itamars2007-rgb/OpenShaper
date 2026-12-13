@@ -2,31 +2,11 @@ import {
   getLength,
   getVolume,
   getThicknessAtPos,
-  getRockerAtPos,
   splineFromKnots,
   adjustCrossSectionsToThicknessAndWidth,
   type BezierBoard,
-  type KnotLock,
-  type Vec2,
 } from '@openshaper/kernel';
-
-/**
- * A lock is a unit direction from the knot toward its handle. Scaling the deck changes
- * that direction, so the lock turns with the handle rather than being dropped (finding
- * 4.1, Validation/11). A handle collapsed onto its point keeps the direction it had.
- */
-function turnLock(lock: KnotLock, end: Vec2, prev: Vec2, next: Vec2): KnotLock {
-  const dir = (handle: Vec2, old: Vec2): Vec2 => {
-    const dx = handle.x - end.x;
-    const dy = handle.y - end.y;
-    const len = Math.hypot(dx, dy);
-    return len > 1e-12 ? { x: dx / len, y: dy / len } : old;
-  };
-  return {
-    ...(lock.prev ? { prev: dir(prev, lock.prev) } : {}),
-    ...(lock.next ? { next: dir(next, lock.next) } : {}),
-  };
-}
+import { fitDeckToFoil } from './deck-foil-fit';
 
 export function fitTargetVolume(original: BezierBoard, targetLiters: number) {
   if (!Number.isFinite(targetLiters) || targetLiters <= 0) throw new Error('Invalid target volume');
@@ -41,27 +21,10 @@ export function fitTargetVolume(original: BezierBoard, targetLiters: number) {
     return { board: original, before, after: before, factor: 1 };
 
   function candidate(factor: number): BezierBoard {
-    const transform = (p: Vec2): Vec2 => {
-      const rocker = getRockerAtPos(original, Math.max(0, Math.min(length, p.x)));
-
-      return {
-        x: p.x,
-        y: rocker + (p.y - rocker) * factor,
-      };
-    };
-
-    const knots = original.deck.knots.map((k) => {
-      const end = transform(k.end);
-      const tangentToPrev = transform(k.tangentToPrev);
-      const tangentToNext = transform(k.tangentToNext);
-      return {
-        ...k,
-        end,
-        tangentToPrev,
-        tangentToNext,
-        ...(k.lock ? { lock: turnLock(k.lock, end, tangentToPrev, tangentToNext) } : {}),
-      };
-    });
+    // Knot ends go to rocker + f·(y − rocker); handles are fitted so the foil keeps
+    // its shape and smooth knots stay smooth (WP9 9c, deck-foil-fit.ts). Locks are kept:
+    // a locked handle keeps its direction.
+    const knots = fitDeckToFoil(original, factor);
 
     const next = adjustCrossSectionsToThicknessAndWidth({
       ...original,

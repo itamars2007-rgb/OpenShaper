@@ -68,26 +68,25 @@ describe('Target volume keeps deck locks (finding 4.1)', () => {
     },
   };
 
-  it('the geometry is identical to an unlocked board; only the lock is added, turned', () => {
+  it('the lock is kept unchanged and the locked handles keep their direction (WP9 9c)', () => {
     const target = initialVolume * 1.1;
-    const plain = fitTargetVolume(original, target);
     const withLock = fitTargetVolume(locked, target);
-    expect(withLock.after).toBe(plain.after);
-    expect(withLock.factor).toBe(plain.factor);
-    const strip = (b: BezierBoard) => b.deck.knots.map(({ lock: _lock, ...rest }) => rest);
-    expect(strip(withLock.board)).toEqual(strip(plain.board));
-    expect(withLock.board.crossSections).toEqual(plain.board.crossSections);
+    expect(Math.abs(withLock.after - target)).toBeLessThanOrEqual(0.01);
 
     expect(li).toBeGreaterThan(0);
     const k = withLock.board.deck.knots[li]!;
-    expect(k.lock?.prev).toBeDefined();
-    expect(k.lock?.next).toBeDefined();
+    expect(k.lock).toEqual(locked.deck.knots[li]!.lock);
     const prev = unit(k.end, k.tangentToPrev);
     const next = unit(k.end, k.tangentToNext);
-    expect(k.lock!.prev!.x).toBeCloseTo(prev.x, 12);
-    expect(k.lock!.prev!.y).toBeCloseTo(prev.y, 12);
-    expect(k.lock!.next!.x).toBeCloseTo(next.x, 12);
-    expect(k.lock!.next!.y).toBeCloseTo(next.y, 12);
+    expect(prev.x).toBeCloseTo(k.lock!.prev!.x, 12);
+    expect(prev.y).toBeCloseTo(k.lock!.prev!.y, 12);
+    expect(next.x).toBeCloseTo(k.lock!.next!.x, 12);
+    expect(next.y).toBeCloseTo(k.lock!.next!.y, 12);
+    // A locked handle keeps its length too: only the knot moves.
+    expect(Math.hypot(k.tangentToPrev.x - k.end.x, k.tangentToPrev.y - k.end.y)).toBeCloseTo(
+      Math.hypot(k1.tangentToPrev.x - k1.end.x, k1.tangentToPrev.y - k1.end.y),
+      9,
+    );
     // Knots without a lock do not gain one.
     expect(withLock.board.deck.knots.filter((x) => x.lock)).toHaveLength(1);
   });
