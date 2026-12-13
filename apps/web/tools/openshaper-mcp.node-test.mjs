@@ -87,9 +87,10 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
     'validate_board',
     'edit_board_curves',
     'get_bridge_status',
+    'get_rocker_profile',
   ])
     assert.ok(names.includes(n), `missing ${n}`);
-  assert.equal(names.length, 28);
+  assert.equal(names.length, 29);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -150,6 +151,18 @@ test('get_board_metrics is read-only, takes no arguments, and fails cleanly with
   assert.deepEqual(def.inputSchema.properties, {});
   assert.equal(def.inputSchema.additionalProperties, false);
   const r = await client.callTool({ name: 'get_board_metrics', arguments: {} });
+  assert.ok(r.isError);
+});
+
+test('get_rocker_profile is read-only with an optional stepCm, and fails cleanly without the app', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'get_rocker_profile');
+  assert.equal(def.inputSchema.additionalProperties, false);
+  assert.equal(def.inputSchema.required, undefined);
+  assert.deepEqual(Object.keys(def.inputSchema.properties), ['stepCm']);
+  assert.equal(def.inputSchema.properties.stepCm.minimum, 0.5);
+  assert.equal(def.inputSchema.properties.stepCm.maximum, 20);
+  const r = await client.callTool({ name: 'get_rocker_profile', arguments: {} });
   assert.ok(r.isError);
 });
 

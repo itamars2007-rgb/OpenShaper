@@ -484,6 +484,29 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       inputSchema: { type: 'object', additionalProperties: false, properties: {} },
     },
     {
+      name: 'get_rocker_profile',
+      description:
+        'Read the rocker profile of the open board (read-only): curvature of the bottom and the deck ' +
+        'along the length (1/m, every stepCm, default 1 cm; smallest radius), the G2 jump at every ' +
+        'interior knot (curvature on each side), and at the standard stations (T6..N6, C) and every ' +
+        'interior cross-section: stringer rocker, thickness (foil), and rail rocker at the tuck and at ' +
+        'the rail apex (Board-Geometry-Standard 1.5 §7.3, as V-07c). Rail heights are from the stringer: ' +
+        'negative in a concave, positive in a vee. Sections come from the lofted surface the mesh and ' +
+        'STL use. Use it to compare a board before and after a rocker, volume or resize edit.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          stepCm: {
+            type: 'number',
+            minimum: 0.5,
+            maximum: 20,
+            description: 'Curvature sample spacing in cm (default 1).',
+          },
+        },
+      },
+    },
+    {
       name: 'validate_board',
       description:
         'Validate the geometry of the open board against Board-Geometry-Standard §11 ' +
@@ -656,6 +679,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         'create_board',
         'set_target_volume',
         'get_board_metrics',
+        'get_rocker_profile',
         'validate_board',
         'edit_board_curves',
       ].includes(name)

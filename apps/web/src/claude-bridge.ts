@@ -14,6 +14,7 @@ import { boardStore } from './store';
 import { documentState, loadDocument, markSaved, serializeForSave } from './claude-files';
 import { computeBoardMetrics } from './board-metrics';
 import { validateBoard } from './board-validate';
+import { rockerProfile } from './rocker-profile';
 import { applyBoardEdit } from './board-edit';
 import { applyCurveReplacement, describeCurve, type ReplaceCurveRequest } from './curve-edit';
 import {
@@ -267,6 +268,13 @@ async function pollClaude() {
         case 'edit_board_curves': {
           const edit = applyBoardEdit(boardStore, command.args ?? {});
           result = { ...claudeBridge.getBoard(), edit };
+          break;
+        }
+
+        case 'get_rocker_profile': {
+          const board = boardStore.getState().board;
+          if (!board) throw new Error('No board loaded');
+          result = rockerProfile(board, { stepCm: command.args?.stepCm });
           break;
         }
 

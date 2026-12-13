@@ -32,6 +32,10 @@ export interface SectionProfile {
   readonly lowestAt: number;
   /** Where the tuck is, as a fraction of w. */
   readonly tuckAt: number;
+  /** Height of the tuck above the stringer (mm; negative = below it, as in a concave). */
+  readonly tuckMm: number;
+  /** Height of the widest point (the rail apex) above the stringer (mm). */
+  readonly apexMm: number;
   readonly monotonic: boolean;
   readonly chordDevMm: number;
   readonly type: BottomType;
@@ -165,6 +169,8 @@ export function sectionProfile(knots: readonly Knot[]): SectionProfileResult {
     depthMm,
     lowestAt: round((samples[ext]!.x - x0) / w, 3),
     tuckAt: round((samples[tuck]!.x - x0) / w, 3),
+    tuckMm: round((samples[tuck]!.y - y0) * 10, 2),
+    apexMm: round((samples[apex]!.y - y0) * 10, 2),
     monotonic,
     chordDevMm,
     type,
