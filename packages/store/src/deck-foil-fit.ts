@@ -58,21 +58,42 @@ const handleOf = (k: Knot, side: 'prev' | 'next'): Vec2 =>
   side === 'prev' ? k.tangentToPrev : k.tangentToNext;
 
 /**
+ * A rule that says where a deck point at (x, y) belongs, given the original board.
+ * The ideal new deck is this rule applied to every point of the original deck.
+ */
+export type DeckMap = (x: number, y: number) => number;
+
+/**
  * New deck knots for thickness factor `f`. Same knot count, same knot x, same flags and
  * locks; see the file comment for what moves.
  */
 export function fitDeckToFoil(b: BezierBoard, f: number): Knot[] {
   const length = getLength(b);
+  const rocker = (x: number) => getRockerAtPos(b, Math.max(0, Math.min(length, x)));
+  return fitDeckToMap(b, (x, y) => {
+    const r = rocker(x);
+    return r + (y - r) * f;
+  });
+}
+
+/**
+ * New deck knots whose curve follows `map` applied to the original deck: the knot ends
+ * exactly, the handles by the fit described above (WP9 9c; 9d uses it for a new rocker
+ * under the same foil). The error is weighed against the ORIGINAL thickness.
+ */
+export function fitDeckToMap(b: BezierBoard, map: DeckMap): Knot[] {
+  const length = getLength(b);
   const clampX = (x: number) => Math.max(0, Math.min(length, x));
   const knots = b.deck.knots;
 
   // The ideal curve, from tables of the original rocker and deck.
-  const rTab: number[] = [];
-  const dTab: number[] = [];
+  const thickTab: number[] = [];
+  const targetTab: number[] = [];
   for (let i = 0; i <= TABLE_STEPS; i++) {
     const x = (length * i) / TABLE_STEPS;
-    rTab.push(getRockerAtPos(b, x));
-    dTab.push(getDeckAtPos(b, x));
+    const d = getDeckAtPos(b, x);
+    thickTab.push(d - getRockerAtPos(b, x));
+    targetTab.push(map(x, d));
   }
   const lookup = (tab: readonly number[], x: number): number => {
     const u = (clampX(x) / length) * TABLE_STEPS;
@@ -81,10 +102,7 @@ export function fitDeckToFoil(b: BezierBoard, f: number): Knot[] {
   };
 
   // Points that are not fitted move as the old code moved them.
-  const scalePoint = (p: Vec2): Vec2 => {
-    const r = getRockerAtPos(b, clampX(p.x));
-    return { x: p.x, y: r + (p.y - r) * f };
-  };
+  const scalePoint = (p: Vec2): Vec2 => ({ x: p.x, y: map(clampX(p.x), p.y) });
   const ends = knots.map((k) => scalePoint(k.end));
 
   // Parameters: one length per fitted side, one slope per slope group.
@@ -165,9 +183,9 @@ export function fitDeckToFoil(b: BezierBoard, f: number): Knot[] {
       for (let j = 1; j < SAMPLES_PER_SEGMENT; j++) {
         const t = j / SAMPLES_PER_SEGMENT;
         const x = xValue(c, t);
-        const r = lookup(rTab, x);
-        const d = lookup(dTab, x);
-        out.push((yValue(c, t) - (r + f * (d - r))) / Math.max(THICKNESS_FLOOR_CM, d - r));
+        out.push(
+          (yValue(c, t) - lookup(targetTab, x)) / Math.max(THICKNESS_FLOOR_CM, lookup(thickTab, x)),
+        );
       }
     }
     return out;

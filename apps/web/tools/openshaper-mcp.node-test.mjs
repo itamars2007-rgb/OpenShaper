@@ -205,6 +205,7 @@ test('edit_board_curves: operations required (1..50), replace_curve schema reuse
   assert.equal(ops.maxItems, 50);
   assert.deepEqual(ops.items.properties.op.enum, [
     'replace_curve',
+    'replace_bottom_keep_foil',
     'add_cross_section',
     'move_cross_section',
     'delete_cross_section',
@@ -215,6 +216,7 @@ test('edit_board_curves: operations required (1..50), replace_curve schema reuse
     assert.ok(def.inputSchema.properties[f], f);
   assert.doesNotMatch(JSON.stringify(def.inputSchema), /\$ref|\$defs/);
   assert.match(def.description, /FINAL_STATE_INVALID/);
+  assert.match(def.description, /replace_bottom_keep_foil/);
 });
 
 test('edit_board_curves fails cleanly without the app', async () => {

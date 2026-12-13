@@ -20,11 +20,17 @@
 import {
   getLength,
   getMaxWidth,
+  getRockerAtPos,
   getThickness,
+  getThicknessAtPos,
   getVolume,
+  splineFromKnots,
+  splitCurve,
+  xValue,
   type BezierBoard,
+  type Knot,
 } from '@openshaper/kernel';
-import type { BoardState } from '@openshaper/store';
+import { fitDeckToMap, type BoardState } from '@openshaper/store';
 import type { StoreApi } from 'zustand/vanilla';
 import { validateBoard, type ValidateTargets, type ValidationCheck } from './board-validate';
 import {
@@ -44,6 +50,11 @@ export type BoardEditOperation =
   | {
       op: 'replace_curve';
       target: ReplaceCurveRequest['target'];
+      spline: ReplaceCurveRequest['spline'];
+    }
+  | {
+      /** WP9 9d (REQ-03): a new bottom, with the deck moved so every thickness is kept. */
+      op: 'replace_bottom_keep_foil';
       spline: ReplaceCurveRequest['spline'];
     }
   | { op: 'add_cross_section'; position: number }
@@ -68,8 +79,24 @@ export interface SectionOperationReport {
   readonly warnings: string[];
 }
 
+export interface KeepFoilReport {
+  readonly op: 'replace_bottom_keep_foil';
+  readonly changed: boolean;
+  readonly bottom: ReplaceCurveReport;
+  readonly deck: ReplaceCurveReport;
+  /** Thickness after minus before: the largest change along the board and at the stations. */
+  readonly foil: {
+    readonly maxChangeCm: number;
+    readonly atCm: number;
+    /** Deck knots added because the fit alone missed FOIL_TOLERANCE_CM (x of each, cm). */
+    readonly addedDeckKnotsAtCm: number[];
+    readonly stations: { id: string; xCm: number; beforeCm: number; afterCm: number }[];
+  };
+}
+
 export type OperationReport =
   | ({ op: 'replace_curve' } & ReplaceCurveReport)
+  | KeepFoilReport
   | SectionOperationReport;
 
 interface Dimensions {
@@ -138,6 +165,13 @@ function validateRequest(req: unknown): asserts req is BoardEditRequest {
             `operation ${i}: replace_curve needs target and spline`,
           );
         break;
+      case 'replace_bottom_keep_foil':
+        if (!isObj(o.spline))
+          throw new CurveEditError(
+            'INVALID_REQUEST',
+            `operation ${i}: replace_bottom_keep_foil needs spline (the new bottom)`,
+          );
+        break;
       case 'add_cross_section':
         if (typeof o.position !== 'number' || !Number.isFinite(o.position))
           throw new CurveEditError(
@@ -183,9 +217,180 @@ function validateRequest(req: unknown): asserts req is BoardEditRequest {
     throw new CurveEditError('INVALID_REQUEST', 'targets must be an object');
 }
 
+const IN = 2.54;
+/** Thickness is compared this far in from the ends: the end walls are not foil. */
+const FOIL_EDGE_CM = 0.5;
+/** REQ-03: every thickness within this of the original (Projects/00 §8). */
+export const FOIL_TOLERANCE_CM = 0.01;
+/** At most this many deck knots are added to reach it (approved 2026-12-14, Projects/13 §4). */
+export const MAX_ADDED_DECK_KNOTS = 3;
+
+/** Largest |thickness change| between two boards of the same length, off the end walls. */
+function foilChange(before: BezierBoard, after: BezierBoard): { max: number; at: number } {
+  const length = getLength(before);
+  let max = 0;
+  let at = 0;
+  for (let x = FOIL_EDGE_CM; x <= length - FOIL_EDGE_CM + 1e-9; x += 0.1) {
+    const d = Math.abs(getThicknessAtPos(after, x) - getThicknessAtPos(before, x));
+    if (d > max) {
+      max = d;
+      at = x;
+    }
+  }
+  return { max, at };
+}
+
+/** The deck with one knot inserted at x by de Casteljau: the same curve, one more knot. */
+function splitDeckAt(b: BezierBoard, x: number): { board: BezierBoard; index: number } | null {
+  const ks = b.deck.knots;
+  for (let i = 0; i + 1 < ks.length; i++) {
+    const x0 = ks[i]!.end.x;
+    const x1 = ks[i + 1]!.end.x;
+    if (Math.abs(x1 - x0) < 1e-6 || x <= Math.min(x0, x1) + 0.5 || x >= Math.max(x0, x1) - 0.5)
+      continue;
+    const c = b.deck.coeffs[i]!;
+    let lo = 0;
+    let hi = 1;
+    const rising = x1 > x0;
+    for (let j = 0; j < 60; j++) {
+      const mid = (lo + hi) / 2;
+      if (xValue(c, mid) < x === rising) lo = mid;
+      else hi = mid;
+    }
+    const sp = splitCurve(b.deck.curves[i]!, (lo + hi) / 2);
+    const knots: Knot[] = [
+      ...ks.slice(0, i),
+      { ...ks[i]!, tangentToNext: sp.startTangentToNext },
+      { ...sp.mid, continuous: true, other: false },
+      { ...ks[i + 1]!, tangentToPrev: sp.endTangentToPrev },
+      ...ks.slice(i + 2),
+    ];
+    return { board: { ...b, deck: splineFromKnots(knots) }, index: i + 1 };
+  }
+  return null;
+}
+
+/**
+ * Replace the bottom, then fit the deck to "new rocker + old thickness" (deck-foil-fit.ts:
+ * knot ends exact, smooth knots stay smooth, handles within ±25 %). Two ordinary curve
+ * replacements on the working copy, so knot matching, locks and junction rules are the
+ * single-step tools' own.
+ */
+function runKeepFoil(
+  work: StoreApi<BoardState>,
+  o: Extract<BoardEditOperation, { op: 'replace_bottom_keep_foil' }>,
+): KeepFoilReport {
+  const old = work.getState().board!;
+  const bottom = applyCurveReplacement(work, {
+    target: { kind: 'bottom' },
+    spline: o.spline,
+    allowInvalidResult: true,
+  });
+  const mid = work.getState().board!;
+  const length = getLength(old);
+  // Defensive: the outline sets the length and the junction rules pin the bottom's end to
+  // it, so a bottom replacement should never change it. If it ever did, the thicknesses
+  // below would be compared at the wrong places.
+  if (Math.abs(getLength(mid) - length) > 1e-6)
+    throw new CurveEditError(
+      'INVALID_REQUEST',
+      'replace_bottom_keep_foil keeps the length: the new bottom must end where the old one did',
+    );
+  const clampX = (x: number) => Math.max(0, Math.min(length, x));
+  const map = (x: number, y: number) =>
+    getRockerAtPos(mid, clampX(x)) + (y - getRockerAtPos(old, clampX(x)));
+
+  // Fit; if the foil is still off by more than the tolerance, split the original deck where
+  // the error is worst (the shape is unchanged) and fit again.
+  let src = old;
+  let sources: (number | 'new')[] = old.deck.knots.map((_, i) => i);
+  const added: number[] = [];
+  let knots = fitDeckToMap(src, map);
+  let change = foilChange(old, { ...mid, deck: splineFromKnots(knots) });
+  let kept = { knots, sources, added: [] as number[], change };
+  // Where to split. The thickness to keep is "new rocker − old rocker" added to the deck,
+  // and that difference changes character at the bottom's knots (old and new), so the
+  // bottom knot nearest the worst error is one candidate; the error's own x is the other.
+  // Each is fitted and the better one taken. One knot can move the worst error elsewhere
+  // without lowering it, so the search goes on to the limit and keeps the best state seen.
+  const bottomXs = [...old.bottom.knots, ...mid.bottom.knots]
+    .map((k) => k.end.x)
+    .filter((x) => x > FOIL_EDGE_CM && x < length - FOIL_EDGE_CM);
+  while (change.max > FOIL_TOLERANCE_CM && added.length < MAX_ADDED_DECK_KNOTS) {
+    const free = bottomXs.filter((x) => src.deck.knots.every((k) => Math.abs(k.end.x - x) > 0.5));
+    const near = free.sort((p, q) => Math.abs(p - change.at) - Math.abs(q - change.at))[0];
+    const candidates = near === undefined ? [change.at] : [near, change.at];
+    let best: {
+      at: number;
+      split: { board: BezierBoard; index: number };
+      knots: Knot[];
+      change: { max: number; at: number };
+    } | null = null;
+    for (const at of candidates) {
+      const split = splitDeckAt(src, at);
+      if (!split) continue;
+      const k = fitDeckToMap(split.board, map);
+      const c = foilChange(old, { ...mid, deck: splineFromKnots(k) });
+      if (!best || c.max < best.change.max) best = { at, split, knots: k, change: c };
+    }
+    if (!best) break;
+    src = best.split.board;
+    sources = [...sources.slice(0, best.split.index), 'new', ...sources.slice(best.split.index)];
+    added.push(best.at);
+    knots = best.knots;
+    change = best.change;
+    if (change.max < kept.change.max) kept = { knots, sources, added: [...added], change };
+  }
+  ({ knots, sources, change } = kept);
+  added.splice(0, added.length, ...kept.added);
+
+  const deck = applyCurveReplacement(work, {
+    target: { kind: 'deck' },
+    spline: {
+      knots: knots.map((k, i) => ({
+        source: sources[i]!,
+        end: k.end,
+        tangentToPrev: k.tangentToPrev,
+        tangentToNext: k.tangentToNext,
+        continuous: k.continuous,
+      })),
+    },
+    allowInvalidResult: true,
+  });
+  const result = work.getState().board!;
+  const final = foilChange(old, result);
+  const maxChange = final.max;
+  const atCm = final.at;
+  const stations = (
+    [
+      ['T6', 6 * IN],
+      ['T12', 12 * IN],
+      ['T24', 24 * IN],
+      ['C', length / 2],
+      ['N24', length - 24 * IN],
+      ['N12', length - 12 * IN],
+      ['N6', length - 6 * IN],
+    ] as const
+  )
+    .filter(([, x]) => x > 0 && x < length)
+    .map(([id, x]) => ({
+      id,
+      xCm: x,
+      beforeCm: getThicknessAtPos(old, x),
+      afterCm: getThicknessAtPos(result, x),
+    }));
+  return {
+    op: 'replace_bottom_keep_foil',
+    changed: result !== old,
+    bottom: { ...bottom, undo: { label: null, available: false } },
+    deck: { ...deck, undo: { label: null, available: false } },
+    foil: { maxChangeCm: maxChange, atCm, addedDeckKnotsAtCm: added, stations },
+  };
+}
+
 function runSectionOperation(
   work: StoreApi<BoardState>,
-  o: Exclude<BoardEditOperation, { op: 'replace_curve' }>,
+  o: Exclude<BoardEditOperation, { op: 'replace_curve' } | { op: 'replace_bottom_keep_foil' }>,
 ): SectionOperationReport {
   const s = work.getState();
   const b = s.board!;
@@ -285,7 +490,8 @@ export function applyBoardEdit(
           allowInvalidResult: true,
         });
         reports.push({ op: 'replace_curve', ...r, undo: { label: null, available: false } });
-      } else reports.push(runSectionOperation(work, o));
+      } else if (o.op === 'replace_bottom_keep_foil') reports.push(runKeepFoil(work, o));
+      else reports.push(runSectionOperation(work, o));
     } catch (e) {
       const code = e instanceof CurveEditError ? e.code : 'APPLY_FAILED';
       throw new CurveEditError(

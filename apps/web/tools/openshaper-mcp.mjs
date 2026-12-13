@@ -334,7 +334,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         'before; failures the board already had are reported, not blocking. A failed operation (OPERATION_FAILED, with its ' +
         'index and the reports of the ones before) leaves board and history unchanged. Refused if the board changes in the ' +
         'app meanwhile (DOCUMENT_CHANGED). Success is one undo step. expectedRevisions (keys outline, bottom, deck, ' +
-        'crossSection:<i>; values from get_curve) refuse stale edits; dryRun previews with the same report. Units: cm.',
+        'crossSection:<i>; values from get_curve) refuse stale edits; dryRun previews with the same report. Units: cm. ' +
+        'replace_bottom_keep_foil (spline = the new bottom, same length) changes the rocker and moves the deck with it so ' +
+        'every thickness stays as it was (REQ-03): the deck keeps its knots, smooth knots stay smooth, handles change by ' +
+        'at most 25%; its report gives the largest thickness change along the board (foil.maxChangeCm) and at the ' +
+        'stations. Use it instead of replacing bottom and deck by hand.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -349,6 +353,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
                 op: {
                   enum: [
                     'replace_curve',
+                    'replace_bottom_keep_foil',
                     'add_cross_section',
                     'move_cross_section',
                     'delete_cross_section',

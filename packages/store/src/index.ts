@@ -49,5 +49,5 @@ export {
   CORNER_DEG,
   type InsertFix,
 } from './section-insert-g1';
-export { fitDeckToFoil, HANDLE_STRETCH } from './deck-foil-fit';
+export { fitDeckToFoil, fitDeckToMap, HANDLE_STRETCH, type DeckMap } from './deck-foil-fit';
 export { fitTargetVolume } from './target-volume';
