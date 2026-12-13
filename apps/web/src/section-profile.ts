@@ -41,7 +41,7 @@ export type SectionProfileResult =
   | ({ readonly ok: true } & SectionProfile)
   | { readonly ok: false; readonly reason: string };
 
-/** Heights inside ±FLAT_MM read as flat; [הערכה] threshold, Projects/11 §2. */
+/** Heights inside ±FLAT_MM read as flat; an estimated threshold ([estimate], Projects/11 §2). */
 export const FLAT_MM = 0.5;
 /** A double concave rises at least this far above its chord. */
 export const DOUBLE_MM = 0.5;
