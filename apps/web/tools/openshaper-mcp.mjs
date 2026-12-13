@@ -540,6 +540,17 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         properties: {},
       },
     },
+    {
+      name: 'get_bridge_status',
+      description:
+        'List the OpenShaper pages connected to the bridge (answered by the relay, not by a page). ' +
+        'Board commands run only when exactly one page is connected; with more they are refused ' +
+        'with MULTIPLE_PAGES and nothing runs. Call it at the start of a session.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+      },
+    },
     ...FILE_TOOL_DEFINITIONS,
   ],
 }));
@@ -560,6 +571,35 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           content: [{ type: 'text', text: formatFileToolError(error) }],
         };
       }
+    }
+
+    if (name === 'get_bridge_status') {
+      let status;
+      try {
+        const response = await fetch(`${TRANSPORT_URL}/status`, {
+          headers: { Origin: 'http://localhost:5173' },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        status = await response.json();
+      } catch (e) {
+        throw new Error(`TRANSPORT_DOWN: the bridge relay is not reachable (${e.message})`, {
+          cause: e,
+        });
+      }
+      const count = status.pages.length;
+      const result = {
+        connectedPages: count,
+        ready: count === 1,
+        pages: status.pages,
+        note:
+          count === 1
+            ? 'One page connected: board commands go to it.'
+            : count === 0
+              ? 'No page connected: open http://localhost:5173 in one tab.'
+              : 'More than one page connected: board commands are refused until only one tab is open.',
+      };
+      return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
     }
 
     if (

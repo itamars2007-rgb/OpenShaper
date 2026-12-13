@@ -85,9 +85,10 @@ test('all 21 original tools are still listed, unchanged in name', async () => {
     'get_board_metrics',
     'validate_board',
     'edit_board_curves',
+    'get_bridge_status',
   ])
     assert.ok(names.includes(n), `missing ${n}`);
-  assert.equal(names.length, 27);
+  assert.equal(names.length, 28);
   assert.equal(new Set(names).size, names.length, 'no duplicate tool names');
 });
 
@@ -109,6 +110,12 @@ test('list_saved_boards refuses a folder outside the allowed roots', async () =>
   });
   assert.ok(r.isError);
   assert.equal(JSON.parse(r.content[0].text).error, 'ROOT_NOT_ALLOWED');
+});
+
+test('get_bridge_status reports a relay that is not running, without a page', async () => {
+  const r = await client.callTool({ name: 'get_bridge_status', arguments: {} });
+  assert.ok(r.isError);
+  assert.match(r.content[0].text, /^TRANSPORT_DOWN: /);
 });
 
 test('unknown tools are still rejected', async () => {

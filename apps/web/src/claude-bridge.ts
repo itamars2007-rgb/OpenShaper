@@ -114,10 +114,17 @@ export const claudeBridge = {
 };
 
 const transportUrl = 'http://127.0.0.1:47831';
+// Identifies this page to the transport, which refuses to run commands while more than
+// one page is connected: otherwise commands would be split between tabs, silently.
+const pageId =
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : String(Math.random()).slice(2);
 
 async function pollClaude() {
   try {
-    const response = await fetch(`${transportUrl}/next`);
+    const visible = document.visibilityState === 'hidden' ? 0 : 1;
+    const response = await fetch(`${transportUrl}/next?page=${pageId}&visible=${visible}`);
     if (!response.ok) return;
 
     const command = await response.json();
@@ -306,6 +313,11 @@ async function pollClaude() {
 }
 
 if (import.meta.env.DEV && typeof window !== 'undefined') {
+  // A closed or reloaded page leaves at once instead of counting as connected until it
+  // times out on the transport.
+  window.addEventListener('pagehide', () => {
+    navigator.sendBeacon?.(`${transportUrl}/bye?page=${pageId}`);
+  });
   void pollClaude();
 }
 
