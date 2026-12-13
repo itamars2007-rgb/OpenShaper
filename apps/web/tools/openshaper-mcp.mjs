@@ -16,15 +16,19 @@ const getBoardFiles = () => (boardFiles ??= boardFilesFromEnv());
 // Overridable for tests, so a test run never reaches the live app.
 const TRANSPORT_URL = process.env.OPENSHAPER_TRANSPORT_URL || 'http://127.0.0.1:47831';
 
+// create_board may wait on the app's confirm dialog (finding 4.7): give the user time.
+const COMMAND_TIMEOUT_MS = { create_board: 120000 };
+
 async function sendCommand(action, args = {}) {
+  const timeoutMs = COMMAND_TIMEOUT_MS[action];
   const response = await fetch(`${TRANSPORT_URL}/command`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Origin: 'http://localhost:5173',
     },
-    body: JSON.stringify({ action, args }),
-    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify(timeoutMs ? { action, args, timeoutMs } : { action, args }),
+    signal: AbortSignal.timeout((timeoutMs ?? 15000) + 5000),
   });
 
   const data = await response.json();
@@ -70,7 +74,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     {
       name: 'create_board',
       description:
-        'Create a new board from a native template. Replaces the active document and clears undo history. Ask the user to save the current board first. Requires browser confirmation.',
+        'Create a new board from a native template. Replaces the active document and clears undo history. Ask the user to save the current board first. ' +
+        'When a board is open the app asks the user to confirm; this call waits up to 2 minutes for that answer. ' +
+        'Returns status cancelled when the user declines.',
       inputSchema: {
         type: 'object',
         properties: {

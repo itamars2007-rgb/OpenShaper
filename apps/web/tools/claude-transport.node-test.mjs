@@ -195,3 +195,33 @@ test('/status lists connected pages with visibility and age', async () => {
   assert.equal(typeof pages[0].lastSeenSecondsAgo, 'number');
   await bye('0123456789abcdef');
 });
+
+test('a caller may ask for a longer timeout (create_board waits on a confirm dialog)', async () => {
+  await poll('page-a');
+  const t0 = Date.now();
+  const pending = post(`${base}/command`, { action: 'create_board', args: {}, timeoutMs: 5000 });
+  const cmd = await nextCommand('page-a');
+  // Deadline follows the requested timeout, not the 2 s default.
+  assert.ok(cmd.expiresAt >= t0 + 3900, `expiresAt ${cmd.expiresAt - t0} ms`);
+  // Answer after the default timeout has passed: the caller is still waiting.
+  await new Promise((res) => setTimeout(res, TIMEOUT_MS + 500));
+  await post(`${base}/result`, { id: cmd.id, result: { status: 'loaded' } });
+  assert.deepEqual(await (await pending).json(), { result: { status: 'loaded' } });
+  await bye('page-a');
+});
+
+test('a requested timeout is capped at 120 s', async () => {
+  await poll('page-a');
+  const t0 = Date.now();
+  const pending = post(`${base}/command`, {
+    action: 'create_board',
+    args: {},
+    timeoutMs: 10_000_000,
+  });
+  const cmd = await nextCommand('page-a');
+  assert.ok(cmd.expiresAt <= t0 + 120000 + 100, `expiresAt ${cmd.expiresAt - t0} ms`);
+  assert.ok(cmd.expiresAt >= t0 + 110000);
+  await post(`${base}/result`, { id: cmd.id, result: { ok: 1 } });
+  await pending;
+  await bye('page-a');
+});

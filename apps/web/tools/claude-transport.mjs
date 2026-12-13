@@ -5,9 +5,12 @@ const pending = new Map();
 const queue = [];
 
 const TIMEOUT_MS = Number(process.env.OPENSHAPER_TRANSPORT_TIMEOUT_MS) || 15000;
+// A caller may ask for longer, e.g. create_board waits for the user to answer the app's
+// confirm dialog (finding 4.7). Never longer than this.
+const MAX_TIMEOUT_MS = 120000;
 // The browser must not start a command this close to the timeout: anything it does
 // after the deadline would happen after the caller has been told it failed.
-const DEADLINE_MARGIN_MS = Math.min(3000, Math.floor(TIMEOUT_MS / 5));
+const deadlineMargin = (timeoutMs) => Math.min(3000, Math.floor(timeoutMs / 5));
 // Large enough for a board document (the file layer caps boards at 5 MB) as JSON.
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 // A page counts as connected while it has polled within this window. Chrome slows the
@@ -49,7 +52,11 @@ function settle(id, error, result) {
   else item.resolve(result);
 }
 
-function sendCommand(action, args = {}) {
+function sendCommand(action, args = {}, requestedTimeoutMs) {
+  const timeoutMs =
+    Number.isFinite(requestedTimeoutMs) && requestedTimeoutMs > 0
+      ? Math.min(requestedTimeoutMs, MAX_TIMEOUT_MS)
+      : TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     const list = livePages();
     // Refuse before queueing: with two pages there is no telling which one would run it.
@@ -66,10 +73,10 @@ function sendCommand(action, args = {}) {
             : 'OpenShaper did not respond',
         ),
       );
-    }, TIMEOUT_MS);
+    }, timeoutMs);
 
     pending.set(id, { resolve, reject, timer });
-    queue.push({ id, action, args, expiresAt: Date.now() + TIMEOUT_MS - DEADLINE_MARGIN_MS });
+    queue.push({ id, action, args, expiresAt: Date.now() + timeoutMs - deadlineMargin(timeoutMs) });
   });
 }
 
@@ -110,8 +117,8 @@ const server = createServer(async (req, res) => {
     try {
       const body = await readBody(req, res);
       if (body === null) return;
-      const { action, args } = JSON.parse(body);
-      const result = await sendCommand(action, args);
+      const { action, args, timeoutMs } = JSON.parse(body);
+      const result = await sendCommand(action, args, timeoutMs);
       return res.end(JSON.stringify({ result }));
     } catch (error) {
       res.writeHead(500);

@@ -9,6 +9,7 @@ import { promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -241,4 +242,40 @@ test('replace_curve fails cleanly without the app', async () => {
     arguments: { target: { kind: 'deck' }, spline: { knots: [{ source: 0 }, { source: 1 }] } },
   });
   assert.ok(r.isError);
+});
+
+test('create_board asks the relay for 120 s; other commands keep the default', async () => {
+  const bodies = [];
+  const relay = createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    bodies.push(JSON.parse(body));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ result: { status: 'loaded' } }));
+  });
+  await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+  const c2 = new Client({ name: 'test-relay', version: '0.0.0' });
+  await c2.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [path.join(here, 'openshaper-mcp.mjs')],
+      env: {
+        ...process.env,
+        PS_BASE_DIR: tmp,
+        OPENSHAPER_TRANSPORT_URL: `http://127.0.0.1:${relay.address().port}`,
+      },
+    }),
+  );
+  try {
+    const r = await c2.callTool({ name: 'create_board', arguments: { template: 'Shortboard' } });
+    assert.ok(!r.isError, r.content?.[0]?.text);
+    await c2.callTool({ name: 'get_board', arguments: {} });
+    assert.equal(bodies[0].action, 'create_board');
+    assert.equal(bodies[0].timeoutMs, 120000);
+    assert.equal(bodies[1].action, 'get_board');
+    assert.equal(bodies[1].timeoutMs, undefined);
+  } finally {
+    await c2.close();
+    relay.close();
+  }
 });
