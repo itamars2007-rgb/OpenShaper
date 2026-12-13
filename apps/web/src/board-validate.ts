@@ -46,7 +46,7 @@ import {
 import { stringerLowestPoint } from './board-metrics';
 import { lockConflicts } from './curve-edit';
 
-export const STANDARD = 'Board-Geometry-Standard 1.2 §11';
+export const STANDARD = 'Board-Geometry-Standard 1.4 §11';
 
 /** Approved thresholds (Validation/08 §5) and standard tolerances (§11). */
 export const VALIDATE_LIMITS = Object.freeze({
