@@ -1,0 +1,34 @@
+{
+  "name": "@openshaper/personal-shaper",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Personal Shaper prototype: fits a verified board template to a rider (local only)",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openshaper/io": "workspace:*",
+    "@openshaper/kernel": "workspace:*",
+    "@openshaper/render3d": "workspace:*",
+    "@openshaper/store": "workspace:*",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "three": "^0.186.1",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.2",
+    "vitest": "^5.0.3"
+  }
+}

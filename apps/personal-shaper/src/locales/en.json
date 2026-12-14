@@ -1,0 +1,16 @@
+{
+  "appName": "Personal Shaper",
+  "tagline": "Your personal shaper: a board fitted to you, from a verified template",
+  "loading": "Loading the template…",
+  "loadError": "Could not load the template",
+  "template": "Template",
+  "templateName": "Groveler v1.0 (verified)",
+  "length": "Length",
+  "width": "Width",
+  "thickness": "Thickness",
+  "volume": "Volume",
+  "liters": "L",
+  "notForProduction": "Local prototype. Not a production file and not tested in the water.",
+  "nextStep": "Next: a short questionnaire that fits the board to you.",
+  "langName": "English"
+}

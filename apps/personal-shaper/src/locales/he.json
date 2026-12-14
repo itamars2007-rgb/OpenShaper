@@ -1,0 +1,16 @@
+{
+  "appName": "Personal Shaper",
+  "tagline": "שייפר אישי: גלשן שמותאם לך, מתבנית מאומתת",
+  "loading": "טוען את התבנית…",
+  "loadError": "לא הצלחנו לטעון את התבנית",
+  "template": "תבנית",
+  "templateName": "Groveler v1.0 (מאומתת)",
+  "length": "אורך",
+  "width": "רוחב",
+  "thickness": "עובי",
+  "volume": "נפח",
+  "liters": "ל׳",
+  "notForProduction": "אב-טיפוס מקומי. זה לא קובץ לייצור ולא נבדק במים.",
+  "nextStep": "בשלב הבא: שאלון קצר שמתאים את הגלשן אליך.",
+  "langName": "עברית"
+}
