@@ -7,7 +7,7 @@ import {
   type FinSetup,
   type FinSystem,
 } from '@openshaper/kernel';
-import { type SplineTarget } from '@openshaper/store';
+import { RESIZE_ROCKER_MODES, type ResizeRocker, type SplineTarget } from '@openshaper/store';
 import { RAIL_PRESETS } from '@openshaper/kernel';
 
 import { boardStore } from './store';
@@ -94,16 +94,23 @@ export const claudeBridge = {
     };
   },
 
-  resize(length: number, width: number, thickness: number) {
+  resize(length: number, width: number, thickness: number, rocker: unknown = 'scale') {
     const b = boardStore.getState().board;
     if (!b) throw new Error('No board loaded');
 
     if (![length, width, thickness].every((v) => Number.isFinite(v) && v > 0))
       throw new Error('Invalid dimensions');
+    if (!RESIZE_ROCKER_MODES.includes(rocker as ResizeRocker))
+      throw new Error(`Invalid rocker: use ${RESIZE_ROCKER_MODES.join(', ')}`);
 
     boardStore
       .getState()
-      .scaleBoard(length / getLength(b), width / getMaxWidth(b), thickness / getThickness(b));
+      .scaleBoard(
+        length / getLength(b),
+        width / getMaxWidth(b),
+        thickness / getThickness(b),
+        rocker as ResizeRocker,
+      );
 
     return this.getBoard();
   },
@@ -160,6 +167,7 @@ async function pollClaude() {
             command.args.length,
             command.args.width,
             command.args.thickness,
+            command.args.rocker ?? 'scale',
           );
           break;
 

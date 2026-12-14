@@ -51,3 +51,4 @@ export {
 } from './section-insert-g1';
 export { fitDeckToFoil, fitDeckToMap, HANDLE_STRETCH, type DeckMap } from './deck-foil-fit';
 export { fitTargetVolume } from './target-volume';
+export { resizeBoard, RESIZE_ROCKER_MODES, type ResizeRocker } from './resize-rocker';

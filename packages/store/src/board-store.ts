@@ -27,7 +27,6 @@ import {
   moveCrossSectionPosition,
   propagateCrossSectionToCurves,
   removeCrossSection,
-  scaleBoard,
   sectionsOutOfRange,
   setFinFromPlanPoint,
   setFinSetup,
@@ -44,6 +43,7 @@ import {
   type RefPointDraft,
   type SplineTarget,
 } from './edits';
+import { resizeBoard, type ResizeRocker } from './resize-rocker';
 
 /** A selected control point, for the inspector / highlight. */
 export interface Selection {
@@ -182,7 +182,8 @@ export interface BoardState {
     after: number;
     factor: number;
   };
-  scaleBoard: (fL: number, fW: number, fT: number) => void;
+  /** Resize by factors; `rocker` says what the rocker does (WP9 9e, resize-rocker.ts). */
+  scaleBoard: (fL: number, fW: number, fT: number, rocker?: ResizeRocker) => void;
   /** Switch the cross-section interpolation model (control-point ↔ sLinear). */
   setInterpolationType: (type: InterpolationType) => void;
 
@@ -617,11 +618,11 @@ export const createBoardStore = (): StoreApi<BoardState> =>
         };
       },
 
-      scaleBoard: (fL, fW, fT) => {
+      scaleBoard: (fL, fW, fT, rocker = 'scale') => {
         const { board } = get();
         if (!board) return;
         if (fL === 1 && fW === 1 && fT === 1) return;
-        commit(enforceJunctions(scaleBoard(board, fL, fW, fT)), 'Resize board');
+        commit(enforceJunctions(resizeBoard(board, fL, fW, fT, rocker)), 'Resize board');
       },
 
       setInterpolationType: (type) => {

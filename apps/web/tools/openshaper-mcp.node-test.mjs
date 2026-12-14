@@ -120,6 +120,20 @@ test('get_bridge_status reports a relay that is not running, without a page', as
   assert.match(r.content[0].text, /^TRANSPORT_DOWN: /);
 });
 
+test('resize_board: optional rocker scale/keep/relative, others refused before the app', async () => {
+  const { tools } = await client.listTools();
+  const def = tools.find((t) => t.name === 'resize_board');
+  assert.deepEqual(def.inputSchema.required, ['length', 'width', 'thickness']);
+  assert.deepEqual(def.inputSchema.properties.rocker.enum, ['scale', 'keep', 'relative']);
+  assert.match(def.description, /keep/);
+  const r = await client.callTool({
+    name: 'resize_board',
+    arguments: { length: 180, width: 50, thickness: 6, rocker: 'stretch' },
+  });
+  assert.ok(r.isError);
+  assert.match(r.content[0].text, /Invalid rocker/);
+});
+
 test('unknown tools are still rejected', async () => {
   const r = await client.callTool({ name: 'delete_everything', arguments: {} });
   assert.ok(r.isError);

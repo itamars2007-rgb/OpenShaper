@@ -579,13 +579,19 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     },
     {
       name: 'resize_board',
-      description: 'Resize the current surfboard. All dimensions are in centimeters.',
+      description:
+        'Resize the current surfboard. All dimensions are in centimeters. rocker says what happens to ' +
+        'the rocker: scale (default, as before: rocker heights are multiplied by the thickness factor), ' +
+        'keep (nose and tail rocker stay the same in cm; only the deck moves, every thickness gets the ' +
+        'thickness factor), relative (rocker heights follow the length factor). A shaper usually ' +
+        'means keep: pass it unless the user asks otherwise.',
       inputSchema: {
         type: 'object',
         properties: {
           length: { type: 'number', minimum: 50, maximum: 600 },
           width: { type: 'number', minimum: 15, maximum: 120 },
           thickness: { type: 'number', minimum: 1, maximum: 25 },
+          rocker: { enum: ['scale', 'keep', 'relative'] },
         },
         required: ['length', 'width', 'thickness'],
       },
@@ -701,6 +707,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (!Number.isFinite(args[key]) || args[key] < min || args[key] > max) {
           throw new Error(`Invalid ${key}`);
         }
+      }
+      if (args.rocker !== undefined && !['scale', 'keep', 'relative'].includes(args.rocker)) {
+        throw new Error('Invalid rocker');
       }
     }
 
