@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), library],
+    // The engine tools used by the MCP server, read-only (Projects/15 §3).
+    resolve: { alias: { '@ps-web': resolve(import.meta.dirname, '../web/src') } },
     server: { port: 5180, strictPort: true, host: '127.0.0.1' },
   };
 });

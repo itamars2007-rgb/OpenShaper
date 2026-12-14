@@ -15,3 +15,17 @@ describe('i18n', () => {
     expect(dirOf('en')).toBe('ltr');
   });
 });
+
+describe('fill and evidenceLabel', () => {
+  it('fills placeholders and leaves unknown ones', async () => {
+    const { fill } = await import('./i18n');
+    expect(fill('{a} and {b}', { a: 1 })).toBe('1 and {b}');
+  });
+
+  it('maps a data-file evidence tag to the current language', async () => {
+    const { evidenceLabel, STRINGS: S } = await import('./i18n');
+    expect(evidenceLabel('en', S.he.ev_estimate)).toBe('[estimate]');
+    expect(evidenceLabel('he', S.he.ev_science)).toBe(S.he.ev_science);
+    expect(evidenceLabel('en', '[unknown]')).toBe('[unknown]');
+  });
+});

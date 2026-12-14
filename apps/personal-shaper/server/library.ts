@@ -18,6 +18,7 @@ export const ALLOWED_FILES: readonly string[] = [
   'Board-Library/05-Groveler/groveler-ref_v1.0.built.board',
   'Board-Library/05-Groveler/groveler-ref_v1.0.spec.json',
   'Board-Library/05-Groveler/groveler.rules.json',
+  'Board-Library/05-Groveler/groveler.fit.json',
 ];
 
 /**

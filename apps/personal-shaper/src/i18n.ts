@@ -13,3 +13,20 @@ export type StringKey = keyof typeof en;
 export const STRINGS: Record<Lang, Record<StringKey, string>> = { he, en };
 
 export const dirOf = (lang: Lang): 'rtl' | 'ltr' => (lang === 'he' ? 'rtl' : 'ltr');
+
+/** Fills {name} placeholders. */
+export function fill(text: string, params: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
+}
+
+/**
+ * Evidence tags arrive in the data files' own (Hebrew) form, e.g. the estimate
+ * tag. They are matched against the Hebrew locale's ev_* entries, so no Hebrew
+ * appears in code, and shown in the current language.
+ */
+export function evidenceLabel(lang: Lang, tag: string): string {
+  const key = (Object.keys(STRINGS.he) as StringKey[]).find(
+    (k) => k.startsWith('ev_') && STRINGS.he[k] === tag,
+  );
+  return key ? STRINGS[lang][key] : tag;
+}

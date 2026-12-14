@@ -5,7 +5,10 @@
     "jsx": "react-jsx",
     "moduleResolution": "Bundler",
     "noEmit": true,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@ps-web/*": ["../web/src/*"]
+    }
   },
   "include": ["src", "server", "vite.config.ts"]
 }
