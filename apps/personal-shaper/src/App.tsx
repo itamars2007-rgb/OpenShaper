@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { selectSpecs } from '@openshaper/store';
 import { runFit, type FitOutcome } from './brain/run';
 import type { RiderAnswers } from './brain/types';
@@ -19,6 +19,43 @@ type Load =
 
 const START: RiderAnswers = { weightKg: 75, level: 'advanced', waves: 'small', paddle: 'average' };
 
+/** A three-quarter view from above the deck, instead of the editor's side view. */
+const CAMERA = {
+  position: [-120, -150, 130] as [number, number, number],
+  target: [0, 0, 0] as [number, number, number],
+};
+
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <path
+          d="M2 15c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"
+          stroke="#04131f"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M2 9c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"
+          stroke="#04131f"
+          strokeOpacity=".45"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
+      <path d="M12 11v6M12 7.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function App() {
   const [lang, setLang] = useState<Lang>('he');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -26,6 +63,7 @@ export function App() {
   const [outcome, setOutcome] = useState<FitOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const t = STRINGS[lang];
+  const bodyRef = useRef<HTMLDivElement>(null);
   const board = useSyncExternalStore(boardStore.subscribe, () => boardStore.getState().board);
 
   useEffect(() => {
@@ -61,23 +99,42 @@ export function App() {
     }, 30);
   };
 
+  // A new result (or going back to the questions) starts at the top of the card.
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+    if (window.matchMedia('(max-width: 860px)').matches)
+      bodyRef.current?.scrollIntoView({ block: 'start' });
+  }, [outcome]);
+
   const specs = board ? selectSpecs(board) : null;
 
   return (
     <div className="page">
+      <section className="view" dir="ltr">
+        {load.state === 'ready' && (
+          <Suspense fallback={null}>
+            <Board3DView store={boardStore} className="canvas" initialCamera={CAMERA} />
+          </Suspense>
+        )}
+        <span className="view-hint">{t.dragHint}</span>
+      </section>
+
       <header className="top">
-        <div>
-          <h1>{t.appName}</h1>
-          <p className="tagline">{t.tagline}</p>
+        <div className="brand">
+          <BrandMark />
+          <div>
+            <h1>{t.appName}</h1>
+            <p>{t.tagline}</p>
+          </div>
         </div>
         <button type="button" className="lang" onClick={() => setLang(lang === 'he' ? 'en' : 'he')}>
           {STRINGS[lang === 'he' ? 'en' : 'he'].langName}
         </button>
       </header>
 
-      <main className="body">
-        <section className="panel">
-          {load.state === 'loading' && <p>{t.loading}</p>}
+      <aside className="card">
+        <div className="card-body" ref={bodyRef}>
+          {load.state === 'loading' && <p className="loading">{t.loading}</p>}
           {load.state === 'error' && (
             <p className="bad">
               {t.loadError} ({load.message})
@@ -85,21 +142,29 @@ export function App() {
           )}
           {load.state === 'ready' && !outcome && (
             <>
-              <p className="muted">
-                {t.template}: {t.templateName}
-              </p>
-              {specs && (
-                <Specs
-                  t={t}
-                  facts={{
-                    lengthCm: specs.length,
-                    maxWidthCm: specs.maxWidth,
-                    maxThicknessCm: specs.maxThickness,
-                    volumeL: specs.volumeLiters,
-                  }}
-                />
-              )}
+              <div className="eyebrow">
+                {t.startEyebrow}
+                <span className="badge">
+                  <span className="dot" />
+                  {t.templateName}
+                </span>
+              </div>
+              <h2 className="title">{t.qTitle}</h2>
               <Questionnaire t={t} initial={answers} busy={busy} onSubmit={fit} />
+              {specs && (
+                <>
+                  <h3 className="section">{t.template}</h3>
+                  <Specs
+                    t={t}
+                    facts={{
+                      lengthCm: specs.length,
+                      maxWidthCm: specs.maxWidth,
+                      maxThicknessCm: specs.maxThickness,
+                      volumeL: specs.volumeLiters,
+                    }}
+                  />
+                </>
+              )}
             </>
           )}
           {outcome && (
@@ -110,17 +175,12 @@ export function App() {
               </button>
             </>
           )}
-          <p className="warn">{t.notForProduction}</p>
-        </section>
-
-        <section className="view" dir="ltr">
-          {load.state === 'ready' && (
-            <Suspense fallback={<p className="center">{t.loading}</p>}>
-              <Board3DView store={boardStore} className="canvas" />
-            </Suspense>
-          )}
-        </section>
-      </main>
+        </div>
+        <div className="card-foot">
+          <InfoIcon />
+          <span>{t.notForProduction}</span>
+        </div>
+      </aside>
     </div>
   );
 }

@@ -7,30 +7,35 @@ type T = Record<StringKey, string>;
 const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced', 'expert'];
 const WAVES: Waves[] = ['small', 'medium', 'big'];
 const PADDLE: Paddle[] = ['weak', 'average', 'strong'];
+const MIN_KG = 40;
+const MAX_KG = 130;
 
-function Choice<V extends string>({
+function Segments<V extends string>({
   label,
   options,
   value,
   onChange,
   text,
+  stacked = false,
 }: {
   label: string;
   options: V[];
   value: V;
   onChange: (v: V) => void;
   text: (v: V) => string;
+  stacked?: boolean;
 }) {
   return (
     <fieldset className="q">
       <legend>{label}</legend>
-      <div className="chips">
+      <div className={stacked ? 'segments wrap' : 'segments'} role="radiogroup">
         {options.map((o) => (
           <button
             key={o}
             type="button"
-            className={o === value ? 'chip on' : 'chip'}
-            aria-pressed={o === value}
+            role="radio"
+            aria-checked={o === value}
+            className={o === value ? 'seg on' : 'seg'}
             onClick={() => onChange(o)}
           >
             {text(o)}
@@ -53,51 +58,77 @@ export function Questionnaire({
   onSubmit: (a: RiderAnswers) => void;
 }) {
   const [a, setA] = useState<RiderAnswers>(initial);
-  const weightOk = Number.isFinite(a.weightKg) && a.weightKg >= 30 && a.weightKg <= 200;
+  const setKg = (kg: number) =>
+    setA({ ...a, weightKg: Math.min(MAX_KG, Math.max(MIN_KG, Math.round(kg))) });
   return (
     <form
       className="questions"
       onSubmit={(e) => {
         e.preventDefault();
-        if (weightOk) onSubmit(a);
+        onSubmit(a);
       }}
     >
-      <h2>{t.qTitle}</h2>
-      <label className="q">
-        <span>{t.qWeight}</span>
+      <div className="q">
+        <span className="q-label" id="q-weight">
+          {t.qWeight}
+        </span>
+        <div className="weight" dir="ltr" aria-labelledby="q-weight">
+          <button
+            type="button"
+            className="step"
+            aria-label={t.decrease}
+            onClick={() => setKg(a.weightKg - 1)}
+          >
+            −
+          </button>
+          <div className="weight-value" aria-live="polite">
+            {a.weightKg}
+            <small>{t.kg}</small>
+          </div>
+          <button
+            type="button"
+            className="step"
+            aria-label={t.increase}
+            onClick={() => setKg(a.weightKg + 1)}
+          >
+            +
+          </button>
+        </div>
         <input
-          type="number"
-          inputMode="numeric"
-          min={30}
-          max={200}
-          step={1}
+          className="slider"
+          type="range"
           dir="ltr"
-          value={Number.isFinite(a.weightKg) ? a.weightKg : ''}
-          onChange={(e) => setA({ ...a, weightKg: e.target.valueAsNumber })}
+          min={MIN_KG}
+          max={MAX_KG}
+          step={1}
+          value={a.weightKg}
+          aria-labelledby="q-weight"
+          onChange={(e) => setKg(e.target.valueAsNumber)}
         />
-      </label>
-      <Choice
+      </div>
+      <Segments
         label={t.qLevel}
         options={LEVELS}
         value={a.level}
         onChange={(level) => setA({ ...a, level })}
         text={(v) => t[`lvl_${v}`]}
       />
-      <Choice
+      <Segments
         label={t.qWaves}
         options={WAVES}
         value={a.waves}
         onChange={(waves) => setA({ ...a, waves })}
         text={(v) => t[`wv_${v}`]}
+        stacked
       />
-      <Choice
+      <Segments
         label={t.qPaddle}
         options={PADDLE}
         value={a.paddle}
         onChange={(paddle) => setA({ ...a, paddle })}
         text={(v) => t[`pd_${v}`]}
       />
-      <button type="submit" className="primary" disabled={!weightOk || busy}>
+      <button type="submit" className="primary" disabled={busy}>
         {busy ? t.working : t.fitButton}
       </button>
     </form>

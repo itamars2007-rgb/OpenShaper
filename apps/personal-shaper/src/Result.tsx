@@ -6,33 +6,47 @@ import { evidenceLabel, fill, type Lang, type StringKey } from './i18n';
 import { feetText, inchesText } from './format';
 
 type T = Record<StringKey, string>;
+type Facts = Pick<BoardFacts, 'lengthCm' | 'maxWidthCm' | 'maxThicknessCm' | 'volumeL'>;
 
-export function Specs({
-  t,
-  facts,
-}: {
-  t: T;
-  facts: Pick<BoardFacts, 'lengthCm' | 'maxWidthCm' | 'maxThicknessCm' | 'volumeL'>;
-}) {
+/** Dimension tiles: length as the hero, then width, thickness and volume. */
+export function Specs({ t, facts }: { t: T; facts: Facts }) {
   return (
-    <dl className="specs">
-      <dt>{t.length}</dt>
-      <dd dir="ltr">
-        {facts.lengthCm.toFixed(1)} cm ({feetText(facts.lengthCm)})
-      </dd>
-      <dt>{t.width}</dt>
-      <dd dir="ltr">
-        {facts.maxWidthCm.toFixed(1)} cm ({inchesText(facts.maxWidthCm)})
-      </dd>
-      <dt>{t.thickness}</dt>
-      <dd dir="ltr">
-        {facts.maxThicknessCm.toFixed(2)} cm ({inchesText(facts.maxThicknessCm)})
-      </dd>
-      <dt>{t.volume}</dt>
-      <dd>
-        {facts.volumeL.toFixed(1)} {t.liters}
-      </dd>
-    </dl>
+    <div className="tiles">
+      <div className="tile hero">
+        <div className="label">{t.length}</div>
+        <div className="value" dir="ltr">
+          {feetText(facts.lengthCm)}
+        </div>
+        <div className="sub" dir="ltr">
+          {facts.lengthCm.toFixed(1)} cm
+        </div>
+      </div>
+      <div className="tile">
+        <div className="label">{t.width}</div>
+        <div className="value" dir="ltr">
+          {inchesText(facts.maxWidthCm)}
+        </div>
+        <div className="sub" dir="ltr">
+          {facts.maxWidthCm.toFixed(1)} cm
+        </div>
+      </div>
+      <div className="tile">
+        <div className="label">{t.thickness}</div>
+        <div className="value" dir="ltr">
+          {inchesText(facts.maxThicknessCm)}
+        </div>
+        <div className="sub" dir="ltr">
+          {facts.maxThicknessCm.toFixed(2)} cm
+        </div>
+      </div>
+      <div className="tile hero">
+        <div className="label">{t.volume}</div>
+        <div className="value">
+          {facts.volumeL.toFixed(1)}
+          <small>{t.liters}</small>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -57,16 +71,43 @@ function ruleNote(t: T, r: RuleResult): string {
   return key in t ? t[key] : (r.warn ?? r.id);
 }
 
-const STATUS_CLASS = { PASS: 'ok', WARNING: 'note', FAIL: 'bad' } as const;
+const LOOK = {
+  PASS: { cls: 'ok', icon: '✓' },
+  WARNING: { cls: 'note', icon: '!' },
+  FAIL: { cls: 'bad', icon: '✕' },
+} as const;
+
+function Status({
+  what,
+  status,
+  verdict,
+}: {
+  what: string;
+  status: 'PASS' | 'WARNING' | 'FAIL';
+  verdict: string;
+}) {
+  const look = LOOK[status];
+  return (
+    <div className={`status ${look.cls}`}>
+      <span className="icon" aria-hidden>
+        {look.icon}
+      </span>
+      <span className="what">{what}</span>
+      <span className="verdict">{verdict}</span>
+    </div>
+  );
+}
 
 export function Result({ t, lang, outcome }: { t: T; lang: Lang; outcome: FitOutcome }) {
   if (outcome.status === 'refused') {
     const key = `rf_${outcome.plan.reason}` as StringKey;
     return (
-      <div className="result">
-        <h2 className="bad">{t.refusedTitle}</h2>
+      <div className="refused">
+        <h2>{t.refusedTitle}</h2>
         <p>{t[key]}</p>
-        <p className="muted">{t.comingSoon}</p>
+        <p className="muted small" style={{ marginTop: 10 }}>
+          {t.comingSoon}
+        </p>
       </div>
     );
   }
@@ -75,63 +116,71 @@ export function Result({ t, lang, outcome }: { t: T; lang: Lang; outcome: FitOut
   );
   if (outcome.status === 'out-of-family') {
     return (
-      <div className="result">
-        <h2 className="bad">{t.refusedTitle}</h2>
-        <p>{t.rf_rules}</p>
-        <ul>
-          {notPass
-            .filter((r) => r.status === 'FAIL')
-            .map((r) => (
-              <li key={r.id}>{ruleNote(t, r)}</li>
-            ))}
+      <>
+        <div className="refused">
+          <h2>{t.refusedTitle}</h2>
+          <p>{t.rf_rules}</p>
+        </div>
+        <ul className="notes bad">
+          {notPass.map((r) => (
+            <li key={r.id}>
+              <span className="txt">{ruleNote(t, r)}</span>
+            </li>
+          ))}
         </ul>
-        <p className="muted">{t.comingSoon}</p>
-      </div>
+        <p className="muted small">{t.comingSoon}</p>
+      </>
     );
   }
   const { plan, facts, rules, geometry } = outcome;
+  const rulesVerdict =
+    rules.overall === 'PASS'
+      ? t.rulesPass
+      : rules.overall === 'WARNING'
+        ? t.rulesWarning
+        : t.rulesFail;
+  const geomVerdict =
+    geometry.status === 'PASS'
+      ? t.geomPass
+      : geometry.status === 'WARNING'
+        ? t.geomWarning
+        : t.geomFail;
   return (
-    <div className="result">
-      <h2>{t.yourBoard}</h2>
+    <>
+      <div className="eyebrow">
+        {t.fittedFor}
+        <span className="badge">
+          <span className="dot" />
+          {t.templateName}
+        </span>
+      </div>
+      <h2 className="title">{t.yourBoard}</h2>
       <Specs t={t} facts={facts} />
 
-      <h3>{t.whyTitle}</h3>
+      <h3 className="section">{t.whyTitle}</h3>
       <ul className="steps">
         {plan.steps.map((s) => (
           <li key={s.kind}>
-            {stepText(t, s, plan.baseVolumeL)}{' '}
-            <span className="ev">{evidenceLabel(lang, s.evidence)}</span>
+            <span className="txt">{stepText(t, s, plan.baseVolumeL)}</span>
+            <span className="chip-ev">{evidenceLabel(lang, s.evidence)}</span>
           </li>
         ))}
       </ul>
 
-      <h3>{t.rulesTitle}</h3>
-      <p className={STATUS_CLASS[rules.overall]}>
-        {rules.overall === 'PASS'
-          ? t.rulesPass
-          : rules.overall === 'WARNING'
-            ? t.rulesWarning
-            : t.rulesFail}
-      </p>
+      <h3 className="section">{t.checksTitle}</h3>
+      <Status what={t.rulesTitle} status={rules.overall} verdict={rulesVerdict} />
       {notPass.length > 0 && (
         <ul className="notes">
           {notPass.map((r) => (
             <li key={r.id}>
-              {ruleNote(t, r)} <span className="ev">{evidenceLabel(lang, r.evidence)}</span>
+              <span className="txt">{ruleNote(t, r)}</span>
+              <span className="chip-ev">{evidenceLabel(lang, r.evidence)}</span>
             </li>
           ))}
         </ul>
       )}
-
-      <h3>{t.geomTitle}</h3>
-      <p className={STATUS_CLASS[geometry.status]}>
-        {geometry.status === 'PASS'
-          ? t.geomPass
-          : geometry.status === 'WARNING'
-            ? t.geomWarning
-            : t.geomFail}
-      </p>
+      <Status what={t.geomTitle} status={geometry.status} verdict={geomVerdict} />
       <p className="muted small">{t.evidenceNote}</p>
-    </div>
+    </>
   );
 }
