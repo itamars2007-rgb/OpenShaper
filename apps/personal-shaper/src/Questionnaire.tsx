@@ -94,17 +94,6 @@ export function Questionnaire({
             +
           </button>
         </div>
-        <input
-          className="slider"
-          type="range"
-          dir="ltr"
-          min={MIN_KG}
-          max={MAX_KG}
-          step={1}
-          value={a.weightKg}
-          aria-labelledby="q-weight"
-          onChange={(e) => setKg(e.target.valueAsNumber)}
-        />
       </div>
       <Segments
         label={t.qLevel}
