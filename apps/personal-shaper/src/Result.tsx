@@ -58,6 +58,10 @@ const pct = (f: number) => {
 
 function stepText(t: T, s: FitStep, baseL: number): string {
   if (s.kind === 'anchor') return fill(t.st_anchor, { value: s.value, base: baseL.toFixed(1) });
+  if (s.kind === 'request') {
+    const [length = '', width = '', volume = ''] = s.value.split('|');
+    return fill(t.st_request, { length, width, volume });
+  }
   const label =
     s.kind === 'level'
       ? t[`lvl_${s.value as Level}`]
@@ -180,7 +184,9 @@ export function Result({
         {plan.steps.map((s) => (
           <li key={s.kind}>
             <span className="txt">{stepText(t, s, plan.baseVolumeL)}</span>
-            <span className="chip-ev">{evidenceLabel(lang, s.evidence)}</span>
+            <span className="chip-ev">
+              {s.kind === 'request' ? t.ev_request : evidenceLabel(lang, s.evidence)}
+            </span>
           </li>
         ))}
       </ul>

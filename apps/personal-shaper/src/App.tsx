@@ -1,15 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { selectSpecs } from '@openshaper/store';
-import type { BezierBoard } from '@openshaper/kernel';
-import { runFit, type FitOutcome } from './brain/run';
-import { applyTweaks, tweakRanges, type Tweaks as TweakValues } from './brain/tweak';
-import { Tweaks } from './Tweaks';
+import type { Tweaks as TweakValues } from './brain/tweak';
 import type { RiderAnswers } from './brain/types';
+import { Chat, newChat, type ChatMemory } from './Chat';
 import { STRINGS, dirOf, type Lang } from './i18n';
-import { fetchGroveler, type Family } from './library';
+import { fetchGroveler } from './library';
 import { Questionnaire } from './Questionnaire';
 import { Result, Specs } from './Result';
+import { Session, type SessionState } from './session';
 import { boardStore } from './store';
+import { Tweaks } from './Tweaks';
 
 const Board3DView = lazy(() =>
   import('@openshaper/render3d').then((m) => ({ default: m.Board3DView })),
@@ -17,16 +17,19 @@ const Board3DView = lazy(() =>
 
 type Load =
   | { state: 'loading' }
-  | { state: 'ready'; family: Family }
+  | { state: 'ready'; session: Session }
   | { state: 'error'; message: string };
 
-const START: RiderAnswers = { weightKg: 75, level: 'advanced', waves: 'small', paddle: 'average' };
+type Tab = 'board' | 'chat';
 
 /** A three-quarter view from above the deck, instead of the editor's side view. */
 const CAMERA = {
   position: [-120, -150, 130] as [number, number, number],
   target: [0, 0, 0] as [number, number, number],
 };
+
+const NONE = () => () => {};
+const EMPTY: SessionState | null = null;
 
 function BrandMark() {
   return (
@@ -62,22 +65,15 @@ function InfoIcon() {
 export function App() {
   const [lang, setLang] = useState<Lang>('he');
   const [load, setLoad] = useState<Load>({ state: 'loading' });
-  const [answers, setAnswers] = useState<RiderAnswers>(START);
-  const [outcome, setOutcome] = useState<FitOutcome | null>(null);
+  const [tab, setTab] = useState<Tab>('board');
   const [busy, setBusy] = useState(false);
-  // The fitted board, before any tweak: every tweak starts again from it.
-  const [base, setBase] = useState<{
-    board: BezierBoard;
-    outcome: Extract<FitOutcome, { status: 'fitted' }>;
-    values: TweakValues;
-  } | null>(null);
-  const [tweakValues, setTweakValues] = useState<TweakValues | null>(null);
-  const [tweakBusy, setTweakBusy] = useState(false);
-  const [tweakError, setTweakError] = useState(false);
-  const tweakTimer = useRef<number | undefined>(undefined);
+  const [chat, setChat] = useState<ChatMemory>(newChat);
   const t = STRINGS[lang];
   const bodyRef = useRef<HTMLDivElement>(null);
+  const tweakTimer = useRef<number | undefined>(undefined);
   const board = useSyncExternalStore(boardStore.subscribe, () => boardStore.getState().board);
+  const session = load.state === 'ready' ? load.session : null;
+  const st = useSyncExternalStore(session?.subscribe ?? NONE, () => session?.get() ?? EMPTY);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -87,11 +83,9 @@ export function App() {
   useEffect(() => {
     let live = true;
     fetchGroveler()
-      .then((family) => {
-        if (!live) return;
-        boardStore.getState().load(family.template);
-        setLoad({ state: 'ready', family });
-      })
+      .then(
+        (family) => live && setLoad({ state: 'ready', session: new Session(boardStore, family) }),
+      )
       .catch((e: unknown) => live && setLoad({ state: 'error', message: String(e) }));
     return () => {
       live = false;
@@ -99,59 +93,31 @@ export function App() {
   }, []);
 
   const fit = (a: RiderAnswers) => {
-    if (load.state !== 'ready') return;
-    setAnswers(a);
+    if (!session) return;
     setBusy(true);
     // Let the button repaint before the (synchronous, ~1 s) fit and checks.
     setTimeout(() => {
       try {
-        const out = runFit(boardStore, load.family, a);
-        setOutcome(out);
-        if (out.status === 'fitted') {
-          const values = {
-            noseRockerCm: out.facts.noseRockerCm,
-            tailRockerCm: out.facts.tailRockerCm,
-          };
-          setBase({ board: boardStore.getState().board!, outcome: out, values });
-          setTweakValues(values);
-        } else {
-          setBase(null);
-          setTweakValues(null);
-        }
-        setTweakError(false);
+        session.fit(a);
       } finally {
         setBusy(false);
       }
     }, 30);
   };
 
-  const ranges = load.state === 'ready' ? tweakRanges(load.family.rules) : [];
-
   // Sliders move freely; the board follows once they rest for a moment.
+  const [tweakBusy, setTweakBusy] = useState(false);
   const tweak = (values: TweakValues) => {
-    if (!base || load.state !== 'ready') return;
-    setTweakValues(values);
+    if (!session) return;
+    session.previewTweaks(values);
     window.clearTimeout(tweakTimer.current);
     tweakTimer.current = window.setTimeout(() => {
       setTweakBusy(true);
       window.setTimeout(() => {
-        const { plan } = base.outcome;
         try {
-          const r = applyTweaks(
-            boardStore,
-            base.board,
-            values,
-            ranges,
-            load.family.rules,
-            { tail: load.family.tail },
-            { lengthCm: plan.lengthCm, widthCm: plan.widthCm, volumeL: plan.volumeL },
-          );
-          setOutcome({ ...base.outcome, ...r });
-          setTweakError(false);
+          session.setRocker(values);
         } catch {
-          boardStore.getState().load(base.board);
-          setOutcome(base.outcome);
-          setTweakError(true);
+          // The session put the last accepted rocker back and flagged the error.
         } finally {
           setTweakBusy(false);
         }
@@ -161,25 +127,25 @@ export function App() {
 
   const backToQuestions = () => {
     window.clearTimeout(tweakTimer.current);
-    setOutcome(null);
-    setBase(null);
-    setTweakValues(null);
+    session?.reset();
   };
 
   // A new result (or going back to the questions) starts at the top of the card.
-  const asking = outcome === null;
+  const base = st?.base ?? null;
+  const asking = !st?.outcome;
   useEffect(() => {
+    if (tab !== 'board') return;
     bodyRef.current?.scrollTo({ top: 0 });
     if (window.matchMedia('(max-width: 860px)').matches)
       bodyRef.current?.scrollIntoView({ block: 'start' });
-  }, [base, asking]);
+  }, [base, asking, tab]);
 
   const specs = board ? selectSpecs(board) : null;
 
   return (
     <div className="page">
       <section className="view" dir="ltr">
-        {load.state === 'ready' && (
+        {session && (
           <Suspense fallback={null}>
             <Board3DView store={boardStore} className="canvas" initialCamera={CAMERA} />
           </Suspense>
@@ -201,63 +167,89 @@ export function App() {
       </header>
 
       <aside className="card">
-        <div className="card-body" ref={bodyRef}>
-          {load.state === 'loading' && <p className="loading">{t.loading}</p>}
-          {load.state === 'error' && (
-            <p className="bad">
-              {t.loadError} ({load.message})
-            </p>
-          )}
-          {load.state === 'ready' && !outcome && (
-            <>
-              <div className="eyebrow">
-                {t.startEyebrow}
-                <span className="badge">
-                  <span className="dot" />
-                  {t.templateName}
-                </span>
-              </div>
-              <h2 className="title">{t.qTitle}</h2>
-              <Questionnaire t={t} initial={answers} busy={busy} onSubmit={fit} />
-              {specs && (
-                <>
-                  <h3 className="section">{t.template}</h3>
-                  <Specs
-                    t={t}
-                    facts={{
-                      lengthCm: specs.length,
-                      maxWidthCm: specs.maxWidth,
-                      maxThicknessCm: specs.maxThickness,
-                      volumeL: specs.volumeLiters,
-                    }}
-                  />
-                </>
-              )}
-            </>
-          )}
-          {outcome && (
-            <>
-              <Result t={t} lang={lang} outcome={outcome}>
-                {base && tweakValues && (
-                  <Tweaks
-                    t={t}
-                    lang={lang}
-                    ranges={ranges}
-                    values={tweakValues}
-                    fitted={base.values}
-                    busy={tweakBusy}
-                    error={tweakError}
-                    onChange={tweak}
-                    onReset={() => tweak(base.values)}
-                  />
-                )}
-              </Result>
-              <button type="button" className="secondary" onClick={backToQuestions}>
-                {t.again}
+        {session && (
+          <div className="tabs" role="tablist">
+            {(['board', 'chat'] as Tab[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                className={tab === k ? 'tab on' : 'tab'}
+                onClick={() => setTab(k)}
+              >
+                {t[`tab_${k}`]}
               </button>
-            </>
-          )}
-        </div>
+            ))}
+          </div>
+        )}
+        {tab === 'chat' && session ? (
+          <Chat t={t} lang={lang} session={session} memory={chat} onMemory={setChat} />
+        ) : (
+          <div className="card-body" ref={bodyRef}>
+            {load.state === 'loading' && <p className="loading">{t.loading}</p>}
+            {load.state === 'error' && (
+              <p className="bad">
+                {t.loadError} ({load.message})
+              </p>
+            )}
+            {st && !st.outcome && (
+              <>
+                <div className="eyebrow">
+                  {t.startEyebrow}
+                  <span className="badge">
+                    <span className="dot" />
+                    {t.templateName}
+                  </span>
+                </div>
+                <h2 className="title">{t.qTitle}</h2>
+                <Questionnaire
+                  key={JSON.stringify(st.answers)}
+                  t={t}
+                  initial={st.answers}
+                  busy={busy}
+                  onSubmit={fit}
+                />
+                {specs && (
+                  <>
+                    <h3 className="section">{t.template}</h3>
+                    <Specs
+                      t={t}
+                      facts={{
+                        lengthCm: specs.length,
+                        maxWidthCm: specs.maxWidth,
+                        maxThicknessCm: specs.maxThickness,
+                        volumeL: specs.volumeLiters,
+                      }}
+                    />
+                  </>
+                )}
+              </>
+            )}
+            {st?.outcome && session && (
+              <>
+                <Result t={t} lang={lang} outcome={st.outcome}>
+                  {st.base && st.tweaks && (
+                    <Tweaks
+                      t={t}
+                      lang={lang}
+                      ranges={session.ranges}
+                      values={st.tweaks}
+                      fitted={st.base.tweaks}
+                      busy={tweakBusy}
+                      error={st.tweakError}
+                      onChange={tweak}
+                      onReset={() => tweak(st.base!.tweaks)}
+                    />
+                  )}
+                </Result>
+                <button type="button" className="secondary" onClick={backToQuestions}>
+                  {t.again}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <div className="card-foot">
           <InfoIcon />
           <span>{t.notForProduction}</span>

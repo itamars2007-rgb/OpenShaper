@@ -1,0 +1,222 @@
+/**
+ * One rider's session: the fitted board, its tweaks and its checks. The screen
+ * (questions, sliders) and the shaper agent both act through this object, so
+ * they always see the same board. Every action uses the engine as-is and the
+ * family rules; anything outside the hard limits is refused, never rounded.
+ */
+import type { BezierBoard } from '@openshaper/kernel';
+import type { createBoardStore } from '@openshaper/store';
+import { validateBoard } from '@ps-web/board-validate';
+import { applyFit } from './brain/apply';
+import type { FitStep } from './brain/fit';
+import { checkFamilyRules, type RulesReport } from './brain/rules-check';
+import { runFit, type FitOutcome } from './brain/run';
+import {
+  TweakRefused,
+  applyTweaks,
+  tweakRanges,
+  type TweakRange,
+  type Tweaks,
+} from './brain/tweak';
+import type { RiderAnswers } from './brain/types';
+import type { Family } from './library';
+
+type Store = ReturnType<typeof createBoardStore>;
+export type Fitted = Extract<FitOutcome, { status: 'fitted' }>;
+
+export interface SessionState {
+  answers: RiderAnswers;
+  outcome: FitOutcome | null;
+  /** The fitted board before any rocker tweak: tweaks always start again from it. */
+  base: { board: BezierBoard; outcome: Fitted; tweaks: Tweaks } | null;
+  tweaks: Tweaks | null;
+  tweakError: boolean;
+}
+
+export type DimensionsResult =
+  | { status: 'ok'; outcome: Fitted }
+  | { status: 'refused'; rules: RulesReport };
+
+export interface DimensionsTarget {
+  lengthCm: number;
+  widthCm: number;
+  volumeL: number;
+}
+
+const START: RiderAnswers = { weightKg: 75, level: 'advanced', waves: 'small', paddle: 'average' };
+
+const same = (a: Tweaks, b: Tweaks) =>
+  Math.abs(a.noseRockerCm - b.noseRockerCm) < 0.05 &&
+  Math.abs(a.tailRockerCm - b.tailRockerCm) < 0.05;
+
+export class Session {
+  readonly ranges: TweakRange[];
+  private state: SessionState = {
+    answers: START,
+    outcome: null,
+    base: null,
+    tweaks: null,
+    tweakError: false,
+  };
+  private listeners = new Set<() => void>();
+
+  constructor(
+    readonly store: Store,
+    readonly family: Family,
+  ) {
+    this.ranges = tweakRanges(family.rules);
+    store.getState().load(family.template);
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  get = (): SessionState => this.state;
+  private set(patch: Partial<SessionState>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((fn) => fn());
+  }
+
+  /** Slider position only (the board follows when setRocker runs). */
+  previewTweaks(tweaks: Tweaks) {
+    this.set({ tweaks });
+  }
+
+  fit(answers: RiderAnswers): FitOutcome {
+    const outcome = runFit(this.store, this.family, answers);
+    if (outcome.status === 'fitted') {
+      const tweaks = {
+        noseRockerCm: outcome.facts.noseRockerCm,
+        tailRockerCm: outcome.facts.tailRockerCm,
+      };
+      const board = this.store.getState().board!;
+      this.accepted = tweaks;
+      this.set({ answers, outcome, base: { board, outcome, tweaks }, tweaks, tweakError: false });
+    } else {
+      this.accepted = null;
+      this.set({ answers, outcome, base: null, tweaks: null, tweakError: false });
+    }
+    return outcome;
+  }
+
+  /** Back to the questions, with the template shown again. */
+  reset() {
+    this.store.getState().load(this.family.template);
+    this.accepted = null;
+    this.set({ outcome: null, base: null, tweaks: null, tweakError: false });
+  }
+
+  /** The rocker the board has now (the last tweak that was accepted). */
+  private accepted: Tweaks | null = null;
+
+  private rocker(tweaks: Tweaks): Fitted {
+    const base = this.state.base!;
+    const { plan } = base.outcome;
+    const r = applyTweaks(
+      this.store,
+      base.board,
+      tweaks,
+      this.ranges,
+      this.family.rules,
+      { tail: this.family.tail },
+      { lengthCm: plan.lengthCm, widthCm: plan.widthCm, volumeL: plan.volumeL },
+    );
+    return { ...base.outcome, ...r };
+  }
+
+  /** Puts the board back to the base plus the last accepted rocker. */
+  private restore() {
+    const base = this.state.base!;
+    this.store.getState().load(base.board);
+    let outcome: Fitted = base.outcome;
+    let tweaks = base.tweaks;
+    if (this.accepted && !same(this.accepted, base.tweaks)) {
+      try {
+        outcome = this.rocker(this.accepted);
+        tweaks = this.accepted;
+      } catch {
+        this.store.getState().load(base.board);
+      }
+    }
+    this.accepted = tweaks;
+    this.set({ outcome, tweaks });
+  }
+
+  /** Nose and tail rocker; throws TweakRefused outside the hard limits. */
+  setRocker(tweaks: Tweaks): Fitted {
+    if (!this.state.base) throw new TweakRefused('no fitted board yet');
+    try {
+      const outcome = this.rocker(tweaks);
+      this.accepted = tweaks;
+      this.set({ outcome, tweaks, tweakError: false });
+      return outcome;
+    } catch (e) {
+      this.restore();
+      this.set({ tweakError: true });
+      throw e;
+    }
+  }
+
+  /**
+   * New length, width and volume from the template (what the rider asked for in
+   * the chat). The family rules decide: a FAIL is refused and the board stays as
+   * it was. A rocker tweak already made is applied again on the new board.
+   */
+  setDimensions(target: DimensionsTarget): DimensionsResult {
+    const base = this.state.base;
+    if (!base) throw new TweakRefused('no fitted board yet');
+    const keep = this.accepted && !same(this.accepted, base.tweaks) ? this.accepted : null;
+    const { facts } = applyFit(this.store, this.family.template, target, {
+      tail: this.family.tail,
+    });
+    const rules = checkFamilyRules(this.family.rules, facts);
+    if (rules.overall === 'FAIL') {
+      this.restore();
+      return { status: 'refused', rules };
+    }
+    const report = validateBoard(this.store.getState().board!, [], {
+      targets: {
+        lengthCm: target.lengthCm,
+        maxWidthCm: target.widthCm,
+        volumeL: target.volumeL,
+        volumeToleranceL: 0.01,
+      },
+    });
+    const step: FitStep = {
+      kind: 'request',
+      value: `${target.lengthCm.toFixed(1)}|${target.widthCm.toFixed(1)}|${target.volumeL.toFixed(1)}`,
+      volumeFactor: 1,
+      evidence: 'request',
+      why: 'asked by the rider in the chat; checked against the family rules',
+    };
+    const outcome: Fitted = {
+      status: 'fitted',
+      plan: {
+        ...base.outcome.plan,
+        ...target,
+        steps: [...base.outcome.plan.steps.filter((s) => s.kind !== 'request'), step],
+      },
+      facts,
+      rules,
+      geometry: {
+        status: report.geometryStatus,
+        fail: report.summary.fail,
+        warning: report.summary.warning,
+      },
+    };
+    const tweaks = { noseRockerCm: facts.noseRockerCm, tailRockerCm: facts.tailRockerCm };
+    const board = this.store.getState().board!;
+    this.set({ outcome, base: { board, outcome, tweaks }, tweaks, tweakError: false });
+    this.accepted = tweaks;
+    if (keep) {
+      try {
+        this.set({ outcome: this.rocker(keep), tweaks: keep });
+        this.accepted = keep;
+      } catch {
+        this.store.getState().load(board);
+      }
+    }
+    return { status: 'ok', outcome: this.state.outcome as Fitted };
+  }
+}

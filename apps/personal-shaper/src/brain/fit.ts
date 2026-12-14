@@ -6,7 +6,7 @@ import type { Factor, FitRule, RiderAnswers } from './types';
 
 export interface FitStep {
   /** What this step decided, for the explanation shown to the rider. */
-  kind: 'anchor' | 'level' | 'paddle' | 'waves';
+  kind: 'anchor' | 'level' | 'paddle' | 'waves' | 'request';
   value: string;
   volumeFactor: number;
   evidence: string;
