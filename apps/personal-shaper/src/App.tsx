@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { selectSpecs } from '@openshaper/store';
+import type { BezierBoard } from '@openshaper/kernel';
 import { runFit, type FitOutcome } from './brain/run';
+import { applyTweaks, tweakRanges, type Tweaks as TweakValues } from './brain/tweak';
+import { Tweaks } from './Tweaks';
 import type { RiderAnswers } from './brain/types';
 import { STRINGS, dirOf, type Lang } from './i18n';
 import { fetchGroveler, type Family } from './library';
@@ -62,6 +65,16 @@ export function App() {
   const [answers, setAnswers] = useState<RiderAnswers>(START);
   const [outcome, setOutcome] = useState<FitOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  // The fitted board, before any tweak: every tweak starts again from it.
+  const [base, setBase] = useState<{
+    board: BezierBoard;
+    outcome: Extract<FitOutcome, { status: 'fitted' }>;
+    values: TweakValues;
+  } | null>(null);
+  const [tweakValues, setTweakValues] = useState<TweakValues | null>(null);
+  const [tweakBusy, setTweakBusy] = useState(false);
+  const [tweakError, setTweakError] = useState(false);
+  const tweakTimer = useRef<number | undefined>(undefined);
   const t = STRINGS[lang];
   const bodyRef = useRef<HTMLDivElement>(null);
   const board = useSyncExternalStore(boardStore.subscribe, () => boardStore.getState().board);
@@ -92,19 +105,74 @@ export function App() {
     // Let the button repaint before the (synchronous, ~1 s) fit and checks.
     setTimeout(() => {
       try {
-        setOutcome(runFit(boardStore, load.family, a));
+        const out = runFit(boardStore, load.family, a);
+        setOutcome(out);
+        if (out.status === 'fitted') {
+          const values = {
+            noseRockerCm: out.facts.noseRockerCm,
+            tailRockerCm: out.facts.tailRockerCm,
+          };
+          setBase({ board: boardStore.getState().board!, outcome: out, values });
+          setTweakValues(values);
+        } else {
+          setBase(null);
+          setTweakValues(null);
+        }
+        setTweakError(false);
       } finally {
         setBusy(false);
       }
     }, 30);
   };
 
+  const ranges = load.state === 'ready' ? tweakRanges(load.family.rules) : [];
+
+  // Sliders move freely; the board follows once they rest for a moment.
+  const tweak = (values: TweakValues) => {
+    if (!base || load.state !== 'ready') return;
+    setTweakValues(values);
+    window.clearTimeout(tweakTimer.current);
+    tweakTimer.current = window.setTimeout(() => {
+      setTweakBusy(true);
+      window.setTimeout(() => {
+        const { plan } = base.outcome;
+        try {
+          const r = applyTweaks(
+            boardStore,
+            base.board,
+            values,
+            ranges,
+            load.family.rules,
+            { tail: load.family.tail },
+            { lengthCm: plan.lengthCm, widthCm: plan.widthCm, volumeL: plan.volumeL },
+          );
+          setOutcome({ ...base.outcome, ...r });
+          setTweakError(false);
+        } catch {
+          boardStore.getState().load(base.board);
+          setOutcome(base.outcome);
+          setTweakError(true);
+        } finally {
+          setTweakBusy(false);
+        }
+      }, 20);
+    }, 300);
+  };
+
+  const backToQuestions = () => {
+    window.clearTimeout(tweakTimer.current);
+    setOutcome(null);
+    setBase(null);
+    setTweakValues(null);
+  };
+
   // A new result (or going back to the questions) starts at the top of the card.
+  const asking = outcome === null;
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
     if (window.matchMedia('(max-width: 860px)').matches)
       bodyRef.current?.scrollIntoView({ block: 'start' });
-  }, [outcome]);
+  }, [base, asking]);
 
   const specs = board ? selectSpecs(board) : null;
 
@@ -169,8 +237,22 @@ export function App() {
           )}
           {outcome && (
             <>
-              <Result t={t} lang={lang} outcome={outcome} />
-              <button type="button" className="secondary" onClick={() => setOutcome(null)}>
+              <Result t={t} lang={lang} outcome={outcome}>
+                {base && tweakValues && (
+                  <Tweaks
+                    t={t}
+                    lang={lang}
+                    ranges={ranges}
+                    values={tweakValues}
+                    fitted={base.values}
+                    busy={tweakBusy}
+                    error={tweakError}
+                    onChange={tweak}
+                    onReset={() => tweak(base.values)}
+                  />
+                )}
+              </Result>
+              <button type="button" className="secondary" onClick={backToQuestions}>
                 {t.again}
               </button>
             </>

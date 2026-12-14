@@ -69,5 +69,16 @@
   "startEyebrow": "Let's start",
   "decrease": "Less",
   "increase": "More",
-  "checksTitle": "Checks"
+  "checksTitle": "Checks",
+  "tweaksTitle": "Shape tweaks",
+  "tweaksHint": "Drag within the family limits. The highlighted band is the usual groveler range; outside it you get a note.",
+  "tw_noseRockerCm": "Nose rocker",
+  "tw_tailRockerCm": "Tail rocker",
+  "tw_reset": "Back to the fit",
+  "tw_applying": "Updating…",
+  "tw_refused": "The engine did not accept the change; the board is as it was.",
+  "warn_G-RN": "Nose rocker outside the usual groveler range: high pushes water and slows the board, low raises the risk of pearling.",
+  "warn_G-RT": "Tail rocker outside the usual groveler range: high is close to a shortboard and loses speed in flat sections, low turns less sharply.",
+  "warn_G-WP": "Wide point far from the usual place: less paddle and glide.",
+  "warn_G-AP": "Lowest point far from the middle: the effect is unverified."
 }

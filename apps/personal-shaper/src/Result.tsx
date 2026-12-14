@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { FitOutcome } from './brain/run';
 import type { FitStep } from './brain/fit';
 import type { BoardFacts, RuleResult } from './brain/rules-check';
@@ -98,7 +99,18 @@ function Status({
   );
 }
 
-export function Result({ t, lang, outcome }: { t: T; lang: Lang; outcome: FitOutcome }) {
+export function Result({
+  t,
+  lang,
+  outcome,
+  children,
+}: {
+  t: T;
+  lang: Lang;
+  outcome: FitOutcome;
+  /** Shown under the dimensions of a fitted board (the shape tweaks). */
+  children?: ReactNode;
+}) {
   if (outcome.status === 'refused') {
     const key = `rf_${outcome.plan.reason}` as StringKey;
     return (
@@ -156,6 +168,12 @@ export function Result({ t, lang, outcome }: { t: T; lang: Lang; outcome: FitOut
       </div>
       <h2 className="title">{t.yourBoard}</h2>
       <Specs t={t} facts={facts} />
+      {children && (
+        <>
+          <h3 className="section">{t.tweaksTitle}</h3>
+          {children}
+        </>
+      )}
 
       <h3 className="section">{t.whyTitle}</h3>
       <ul className="steps">
