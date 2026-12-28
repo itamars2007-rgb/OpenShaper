@@ -4,7 +4,6 @@
   "loading": "Loading the template…",
   "loadError": "Could not load the template",
   "template": "Template",
-  "templateName": "Groveler v1.0 (verified)",
   "length": "Length",
   "width": "Width",
   "thickness": "Thickness",
@@ -110,5 +109,17 @@
   "downloadsTitle": "Download",
   "dl_board": "Opens in the OpenShaper editor",
   "dl_stl": "3D mesh for viewing or printing a model",
-  "dl_note": "Downloads the board as it is now, with your shape tweaks. Not a production file: not tested in the water and not checked for CNC."
+  "dl_note": "Downloads the board as it is now, with your shape tweaks. Not a production file: not tested in the water and not checked for CNC.",
+  "familyBadge": "{name} (verified)",
+  "familiesBadge": "Verified families: {names}",
+  "familyTitle": "Which family, and why",
+  "fam_chosen": "{name} takes your level, waves and weight.",
+  "fam_match_level": "It suits your level best.",
+  "fam_match_waves": "It is made for the waves you surf most.",
+  "fam_match_paddle": "It suits your paddling.",
+  "fam_other": "{name} could also take you, but fits your answers less.",
+  "fam_no_level": "{name} is not for your level.",
+  "fam_no_waves": "{name} is not for the waves you surf.",
+  "fam_no_weight": "{name} does not go to your weight.",
+  "fam_only": "For now this is the only verified family in the library. More are on the way."
 }

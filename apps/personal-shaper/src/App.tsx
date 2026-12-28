@@ -4,8 +4,8 @@ import type { Tweaks as TweakValues } from './brain/tweak';
 import type { RiderAnswers } from './brain/types';
 import { Chat, newChat, type ChatMemory } from './Chat';
 import { downloadBoardFile, downloadStl } from './downloads';
-import { STRINGS, dirOf, type Lang } from './i18n';
-import { fetchGroveler } from './library';
+import { STRINGS, dirOf, fill, type Lang } from './i18n';
+import { fetchFamilies } from './library';
 import { Questionnaire } from './Questionnaire';
 import { Result, Specs } from './Result';
 import { Session, type SessionState } from './session';
@@ -99,9 +99,10 @@ export function App() {
 
   useEffect(() => {
     let live = true;
-    fetchGroveler()
+    fetchFamilies()
       .then(
-        (family) => live && setLoad({ state: 'ready', session: new Session(boardStore, family) }),
+        (families) =>
+          live && setLoad({ state: 'ready', session: new Session(boardStore, families) }),
       )
       .catch((e: unknown) => live && setLoad({ state: 'error', message: String(e) }));
     return () => {
@@ -216,7 +217,9 @@ export function App() {
                   {t.startEyebrow}
                   <span className="badge">
                     <span className="dot" />
-                    {t.templateName}
+                    {fill(t.familiesBadge, {
+                      names: session?.families.map((f) => f.name).join(', ') ?? '',
+                    })}
                   </span>
                 </div>
                 <h2 className="title">{t.qTitle}</h2>
@@ -245,7 +248,14 @@ export function App() {
             )}
             {st?.outcome && session && (
               <>
-                <Result t={t} lang={lang} outcome={st.outcome}>
+                <Result
+                  t={t}
+                  lang={lang}
+                  outcome={st.outcome}
+                  familyName={session.family.name}
+                  choice={st.choice}
+                  names={Object.fromEntries(session.families.map((f) => [f.id, f.name]))}
+                >
                   {st.base && st.tweaks && (
                     <Tweaks
                       t={t}

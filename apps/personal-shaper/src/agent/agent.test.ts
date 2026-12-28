@@ -1,8 +1,7 @@
-import { readBoardJson } from '@openshaper/io';
 import { createBoardStore } from '@openshaper/store';
 import type { BetaContentBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { describe, expect, it } from 'vitest';
-import { docsAvailable, readDoc, readJson } from '../brain/docs';
+import { docsAvailable, grovelerFromDocs } from '../brain/docs';
 import type { Family } from '../library';
 import { Session } from '../session';
 import { MAX_ROUNDS, runTurn, type ChatReply } from './loop';
@@ -29,14 +28,8 @@ describe('tool schemas', () => {
 });
 
 describe.skipIf(!docsAvailable)('agent tools on a session', () => {
-  const family: Family = {
-    template: readBoardJson(readDoc('Board-Library/05-Groveler/groveler-ref_v1.0.built.board'))
-      .board,
-    fitRule: readJson('Board-Library/05-Groveler/groveler.fit.json'),
-    rules: readJson('Board-Library/05-Groveler/groveler.rules.json'),
-    tail: 'Squash',
-  };
-  const session = new Session(createBoardStore(), family);
+  const family: Family = grovelerFromDocs();
+  const session = new Session(createBoardStore(), [family]);
   const run = (name: string, input: unknown) => executeTool(session, name, input);
   const board = () =>
     (

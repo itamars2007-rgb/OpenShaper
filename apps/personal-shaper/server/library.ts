@@ -3,7 +3,8 @@
  * folder, which is kept outside this repository on purpose: the verified
  * templates and their rules are not published with the open-source code.
  *
- * Only files listed in ALLOWED_FILES are ever served. Everything else (rider
+ * Only the family index and the files of its validated families are served
+ * (allowedFromIndex). Everything else (rider
  * profiles, notes, other folders) is refused, whatever the request path says.
  */
 import { readFile } from 'node:fs/promises';
@@ -13,19 +14,54 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 /** URL prefix the app fetches library files from. */
 export const LIBRARY_PREFIX = '/library/';
 
-/** The only files the prototype may read, relative to the documents folder. */
-export const ALLOWED_FILES: readonly string[] = [
-  'Board-Library/05-Groveler/groveler-ref_v1.0.built.board',
-  'Board-Library/05-Groveler/groveler-ref_v1.0.spec.json',
-  'Board-Library/05-Groveler/groveler.rules.json',
-  'Board-Library/05-Groveler/groveler.fit.json',
-];
+/** The family index: the one file always served, and the source of the rest. */
+export const INDEX_FILE = 'Board-Library/families.json';
+
+const FILE_KEYS = ['board', 'spec', 'rules', 'fit'] as const;
+
+/** A library path the server may ever serve: under Board-Library/, a plain relative path. */
+function safeLibraryPath(p: unknown): p is string {
+  return (
+    typeof p === 'string' &&
+    p.startsWith('Board-Library/') &&
+    /^[\w./-]+$/.test(p) &&
+    !p.includes('..') &&
+    !p.includes('//') &&
+    /\.(board|json)$/.test(p)
+  );
+}
+
+/**
+ * The files of the validated families in the index, plus the index itself.
+ * Planned families, unknown keys and any path outside Board-Library/ are left
+ * out, so a mistake in the index can never expose other folders.
+ */
+export function allowedFromIndex(indexText: string): string[] {
+  const allowed = [INDEX_FILE];
+  let index: unknown;
+  try {
+    index = JSON.parse(indexText);
+  } catch {
+    return allowed;
+  }
+  const families = (index as { families?: unknown }).families;
+  if (!Array.isArray(families)) return allowed;
+  for (const f of families as Record<string, unknown>[]) {
+    if (!f || f.status !== 'validated') continue;
+    for (const k of FILE_KEYS) if (safeLibraryPath(f[k])) allowed.push(f[k]);
+  }
+  return allowed;
+}
 
 /**
  * Maps a request URL to an allowed file under `root`, or returns null.
  * Pure (no file access), so it can be tested on its own.
  */
-export function resolveLibraryFile(root: string, url: string): string | null {
+export function resolveLibraryFile(
+  root: string,
+  url: string,
+  allowedFiles: readonly string[],
+): string | null {
   if (!url.startsWith(LIBRARY_PREFIX)) return null;
   let rel: string;
   try {
@@ -34,7 +70,7 @@ export function resolveLibraryFile(root: string, url: string): string | null {
     return null;
   }
   if (rel.includes('\\') || rel.includes('..') || isAbsolute(rel)) return null;
-  if (!ALLOWED_FILES.includes(rel)) return null;
+  if (!allowedFiles.includes(rel)) return null;
   const full = normalize(join(root, rel));
   const base = normalize(root.endsWith(sep) ? root : root + sep);
   return full.startsWith(base) ? full : null;
@@ -45,7 +81,15 @@ export function libraryMiddleware(root: string) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = req.url ?? '';
     if (!url.startsWith(LIBRARY_PREFIX)) return next();
-    const file = resolveLibraryFile(root, url);
+    // Read the index on every request, so a family validated later is served
+    // without a restart. A missing index serves nothing but the (missing) index.
+    let indexText = '';
+    try {
+      indexText = await readFile(join(root, INDEX_FILE), 'utf8');
+    } catch {
+      // fall through: only INDEX_FILE is allowed, and reading it fails below
+    }
+    const file = resolveLibraryFile(root, url, allowedFromIndex(indexText));
     if (!file || req.method !== 'GET') {
       res.statusCode = 404;
       res.end('not found');

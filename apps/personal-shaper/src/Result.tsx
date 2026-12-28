@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { Choice } from './brain/choose';
 import type { FitOutcome } from './brain/run';
 import type { FitStep } from './brain/fit';
 import type { BoardFacts, RuleResult } from './brain/rules-check';
@@ -103,15 +104,56 @@ function Status({
   );
 }
 
+/** Which family the board comes from, and why the others were not chosen. */
+function FamilyWhy({ t, choice, names }: { t: T; choice: Choice; names: Record<string, string> }) {
+  const others = choice.considered.filter((c) => c.id !== choice.chosen);
+  return (
+    <>
+      <h3 className="section">{t.familyTitle}</h3>
+      <ul className="steps">
+        {choice.considered
+          .filter((c) => c.id === choice.chosen)
+          .map((c) => (
+            <li key={c.id}>
+              <span className="txt">
+                {fill(t.fam_chosen, { name: names[c.id] ?? c.id })}
+                {c.eligible &&
+                  c.matches.map((m) => ' ' + t[`fam_match_${m}` as StringKey]).join('')}
+              </span>
+            </li>
+          ))}
+        {others.map((c) => (
+          <li key={c.id}>
+            <span className="txt muted">
+              {c.eligible
+                ? fill(t.fam_other, { name: names[c.id] ?? c.id })
+                : fill(t[`fam_no_${c.reason}` as StringKey], { name: names[c.id] ?? c.id })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {choice.considered.length === 1 && <p className="muted small">{t.fam_only}</p>}
+    </>
+  );
+}
+
 export function Result({
   t,
   lang,
   outcome,
+  familyName,
+  choice,
+  names,
   children,
 }: {
   t: T;
   lang: Lang;
   outcome: FitOutcome;
+  /** The family the board comes from. */
+  familyName: string;
+  choice: Choice | null;
+  /** Family id to display name, for the choice reasons. */
+  names: Record<string, string>;
   /** Shown under the dimensions of a fitted board (the shape tweaks). */
   children?: ReactNode;
 }) {
@@ -167,7 +209,7 @@ export function Result({
         {t.fittedFor}
         <span className="badge">
           <span className="dot" />
-          {t.templateName}
+          {fill(t.familyBadge, { name: familyName })}
         </span>
       </div>
       <h2 className="title">{t.yourBoard}</h2>
@@ -178,6 +220,8 @@ export function Result({
           {children}
         </>
       )}
+
+      {choice && <FamilyWhy t={t} choice={choice} names={names} />}
 
       <h3 className="section">{t.whyTitle}</h3>
       <ul className="steps">

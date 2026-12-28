@@ -64,3 +64,22 @@ export interface FamilyRules {
   rules: RangeRule[];
   choices?: ChoiceRule[];
 }
+
+/** One entry of Board-Library/families.json. Planned families have no files. */
+export interface FamilyEntry {
+  id: string;
+  name: string;
+  status: 'validated' | 'planned' | string;
+  board?: string;
+  spec?: string;
+  rules?: string;
+  fit?: string;
+  /** Answers this family is best for; used only to rank candidates. */
+  prefer?: { level?: Level[]; waves?: Waves[]; paddle?: Paddle[] };
+}
+
+export interface FamilyIndex {
+  schema: 'personal-shaper.family-index';
+  version: string;
+  families: FamilyEntry[];
+}

@@ -2,19 +2,13 @@ import { readBoardJson } from '@openshaper/io';
 import { getLength } from '@openshaper/kernel';
 import { createBoardStore } from '@openshaper/store';
 import { describe, expect, it } from 'vitest';
-import { docsAvailable, readDoc, readJson } from './brain/docs';
+import { docsAvailable, grovelerFromDocs } from './brain/docs';
 import { runFit } from './brain/run';
 import { boardFileName, boardFileText, DESIGNER, fileMeta } from './downloads';
 import type { Family } from './library';
 
 describe.skipIf(!docsAvailable)('downloads', () => {
-  const family: Family = {
-    template: readBoardJson(readDoc('Board-Library/05-Groveler/groveler-ref_v1.0.built.board'))
-      .board,
-    fitRule: readJson('Board-Library/05-Groveler/groveler.fit.json'),
-    rules: readJson('Board-Library/05-Groveler/groveler.rules.json'),
-    tail: 'Squash',
-  };
+  const family: Family = grovelerFromDocs();
 
   it('writes a .board that reads back as the same board, with no rider data', () => {
     const store = createBoardStore();

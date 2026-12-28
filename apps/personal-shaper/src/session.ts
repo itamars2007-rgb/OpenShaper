@@ -8,6 +8,7 @@ import type { BezierBoard } from '@openshaper/kernel';
 import type { createBoardStore } from '@openshaper/store';
 import { validateBoard } from '@ps-web/board-validate';
 import { applyFit } from './brain/apply';
+import { chooseFamily, type Choice } from './brain/choose';
 import type { FitStep } from './brain/fit';
 import { checkFamilyRules, type RulesReport } from './brain/rules-check';
 import { runFit, type FitOutcome } from './brain/run';
@@ -26,6 +27,9 @@ export type Fitted = Extract<FitOutcome, { status: 'fitted' }>;
 
 export interface SessionState {
   answers: RiderAnswers;
+  /** The family the board comes from, and why (S4-1). */
+  familyId: string;
+  choice: Choice | null;
   outcome: FitOutcome | null;
   /** The fitted board before any rocker tweak: tweaks always start again from it. */
   base: { board: BezierBoard; outcome: Fitted; tweaks: Tweaks } | null;
@@ -50,9 +54,11 @@ const same = (a: Tweaks, b: Tweaks) =>
   Math.abs(a.tailRockerCm - b.tailRockerCm) < 0.05;
 
 export class Session {
-  readonly ranges: TweakRange[];
+  private rangesById = new Map<string, TweakRange[]>();
   private state: SessionState = {
     answers: START,
+    familyId: '',
+    choice: null,
     outcome: null,
     base: null,
     tweaks: null,
@@ -62,10 +68,27 @@ export class Session {
 
   constructor(
     readonly store: Store,
-    readonly family: Family,
+    readonly families: readonly Family[],
   ) {
-    this.ranges = tweakRanges(family.rules);
-    store.getState().load(family.template);
+    if (families.length === 0) throw new Error('a session needs at least one family');
+    this.state.familyId = families[0]!.id;
+    store.getState().load(families[0]!.template);
+  }
+
+  /** The family of the board shown now. */
+  get family(): Family {
+    return this.families.find((f) => f.id === this.state.familyId) ?? this.families[0]!;
+  }
+
+  /** The rocker limits of the current family. */
+  get ranges(): TweakRange[] {
+    const f = this.family;
+    let r = this.rangesById.get(f.id);
+    if (!r) {
+      r = tweakRanges(f.rules);
+      this.rangesById.set(f.id, r);
+    }
+    return r;
   }
 
   subscribe = (fn: () => void) => {
@@ -83,8 +106,18 @@ export class Session {
     this.set({ tweaks });
   }
 
+  /**
+   * Chooses the family for these answers, then fits it. When no family takes
+   * the rider, the first one is fitted anyway so its own refusal is explained.
+   */
   fit(answers: RiderAnswers): FitOutcome {
-    const outcome = runFit(this.store, this.family, answers);
+    const choice = chooseFamily(
+      this.families.map((f) => ({ id: f.id, fitRule: f.fitRule, prefer: f.prefer })),
+      answers,
+    );
+    const family = this.families.find((f) => f.id === choice.chosen) ?? this.families[0]!;
+    this.set({ familyId: family.id, choice });
+    const outcome = runFit(this.store, family, answers);
     if (outcome.status === 'fitted') {
       const tweaks = {
         noseRockerCm: outcome.facts.noseRockerCm,
@@ -104,7 +137,7 @@ export class Session {
   reset() {
     this.store.getState().load(this.family.template);
     this.accepted = null;
-    this.set({ outcome: null, base: null, tweaks: null, tweakError: false });
+    this.set({ outcome: null, base: null, tweaks: null, tweakError: false, choice: null });
   }
 
   /** The rocker the board has now (the last tweak that was accepted). */

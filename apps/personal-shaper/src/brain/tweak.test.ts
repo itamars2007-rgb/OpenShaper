@@ -1,20 +1,13 @@
-import { readBoardJson } from '@openshaper/io';
 import { getLength, getMaxWidth, getThicknessAtPos } from '@openshaper/kernel';
 import { createBoardStore } from '@openshaper/store';
 import { describe, expect, it } from 'vitest';
 import type { Family } from '../library';
-import { docsAvailable, readDoc, readJson } from './docs';
+import { docsAvailable, grovelerFromDocs } from './docs';
 import { runFit } from './run';
 import { ROCKER_TOLERANCE_CM, TweakRefused, applyTweaks, tweakRanges } from './tweak';
 
 describe.skipIf(!docsAvailable)('rocker tweaks', () => {
-  const family: Family = {
-    template: readBoardJson(readDoc('Board-Library/05-Groveler/groveler-ref_v1.0.built.board'))
-      .board,
-    fitRule: readJson('Board-Library/05-Groveler/groveler.fit.json'),
-    rules: readJson('Board-Library/05-Groveler/groveler.rules.json'),
-    tail: 'Squash',
-  };
+  const family: Family = grovelerFromDocs();
   const store = createBoardStore();
   const out = runFit(store, family, {
     weightKg: 80,

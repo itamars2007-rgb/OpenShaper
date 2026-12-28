@@ -1,10 +1,59 @@
-/** Loads the template, its fit rule and its family rules from the dev server's /library route. */
+/**
+ * Loads the board families from the library: the index
+ * (Board-Library/families.json), then each validated family's template, spec,
+ * fit rule and family rules, through the dev server's /library route.
+ */
 import { readBoardJson } from '@openshaper/io';
 import type { BezierBoard } from '@openshaper/kernel';
-import type { FamilyRules, FitRule } from './brain/types';
+import type { FamilyEntry, FamilyIndex, FamilyRules, FitRule } from './brain/types';
 
-const BASE = '/library/Board-Library/05-Groveler/';
-export const GROVELER_BOARD = BASE + 'groveler-ref_v1.0.built.board';
+export const INDEX_URL = '/library/Board-Library/families.json';
+
+export interface Family {
+  id: string;
+  name: string;
+  template: BezierBoard;
+  fitRule: FitRule;
+  rules: FamilyRules;
+  /** From the template's spec: the board file does not carry the tail type. */
+  tail: string;
+  prefer?: FamilyEntry['prefer'];
+}
+
+/** The four files of one family, as text. */
+export interface FamilyTexts {
+  board: string;
+  spec: string;
+  fit: string;
+  rules: string;
+}
+
+/** Index entries that may be offered: validated and with all four files. */
+export function offeredEntries(index: FamilyIndex): (FamilyEntry & Required<FamilyFiles>)[] {
+  return index.families.filter(
+    (f): f is FamilyEntry & Required<FamilyFiles> =>
+      f.status === 'validated' && !!(f.board && f.spec && f.fit && f.rules),
+  );
+}
+type FamilyFiles = Pick<FamilyEntry, 'board' | 'spec' | 'fit' | 'rules'>;
+
+/**
+ * One family from its files, or null when its spec does not say "validated":
+ * the spec is the source of truth, the index only points at it.
+ */
+export function buildFamily(entry: FamilyEntry, t: FamilyTexts): Family | null {
+  const spec = JSON.parse(t.spec) as { meta?: { status?: string }; tail?: { type?: string } };
+  if (spec.meta?.status !== 'validated') return null;
+  return {
+    id: entry.id,
+    name: entry.name,
+    template: readBoardJson(t.board).board,
+    fitRule: JSON.parse(t.fit) as FitRule,
+    rules: JSON.parse(t.rules) as FamilyRules,
+    tail: spec.tail?.type ?? 'Squash',
+    prefer: entry.prefer,
+  };
+}
 
 async function get(url: string): Promise<string> {
   const res = await fetch(url, { cache: 'no-store' });
@@ -12,30 +61,20 @@ async function get(url: string): Promise<string> {
   return res.text();
 }
 
-export async function fetchTemplate(url: string): Promise<BezierBoard> {
-  return readBoardJson(await get(url)).board;
-}
+const lib = (rel: string) => '/library/' + rel;
 
-export interface Family {
-  template: BezierBoard;
-  fitRule: FitRule;
-  rules: FamilyRules;
-  /** From the template's spec: the board file does not carry the tail type. */
-  tail: string;
-}
-
-export async function fetchGroveler(): Promise<Family> {
-  const [template, fit, rules, spec] = await Promise.all([
-    fetchTemplate(GROVELER_BOARD),
-    get(BASE + 'groveler.fit.json'),
-    get(BASE + 'groveler.rules.json'),
-    get(BASE + 'groveler-ref_v1.0.spec.json'),
-  ]);
-  const tail = (JSON.parse(spec) as { tail?: { type?: string } }).tail?.type ?? 'Squash';
-  return {
-    template,
-    fitRule: JSON.parse(fit) as FitRule,
-    rules: JSON.parse(rules) as FamilyRules,
-    tail,
-  };
+/** Every family that can be offered, in index order. Fails if there is none. */
+export async function fetchFamilies(): Promise<Family[]> {
+  const index = JSON.parse(await get(INDEX_URL)) as FamilyIndex;
+  const families = await Promise.all(
+    offeredEntries(index).map(async (e) => {
+      const [board, spec, fit, rules] = await Promise.all(
+        [e.board, e.spec, e.fit, e.rules].map((p) => get(lib(p))),
+      );
+      return buildFamily(e, { board: board!, spec: spec!, fit: fit!, rules: rules! });
+    }),
+  );
+  const offered = families.filter((f): f is Family => f !== null);
+  if (offered.length === 0) throw new Error('no validated family in the library');
+  return offered;
 }

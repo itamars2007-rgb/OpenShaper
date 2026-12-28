@@ -59,7 +59,7 @@ export function describe(session: Session) {
   const s = session.get();
   const o = s.outcome;
   const base = {
-    family: 'Groveler v1.0 (verified template)',
+    family: `${session.family.name} (verified template)`,
     answers: o ? s.answers : null,
     rockerLimits: session.ranges.map((r) => ({
       id: r.id,
