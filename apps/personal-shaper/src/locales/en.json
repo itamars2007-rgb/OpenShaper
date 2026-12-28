@@ -106,5 +106,9 @@
   "tool_get_board": "checked the board",
   "tool_fit_board": "fitted a board",
   "tool_set_dimensions": "changed dimensions",
-  "tool_set_rocker": "changed rocker"
+  "tool_set_rocker": "changed rocker",
+  "downloadsTitle": "Download",
+  "dl_board": "Opens in the OpenShaper editor",
+  "dl_stl": "3D mesh for viewing or printing a model",
+  "dl_note": "Downloads the board as it is now, with your shape tweaks. Not a production file: not tested in the water and not checked for CNC."
 }

@@ -400,6 +400,42 @@ h3.section {
   border-color: var(--accent);
 }
 
+/* --- downloads ------------------------------------------------------- */
+
+.dl-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.dl strong {
+  font-size: 15px;
+}
+.dl span {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.dl:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.dl:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* --- result ---------------------------------------------------------- */
 
 .steps {

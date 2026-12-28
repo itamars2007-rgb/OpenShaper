@@ -3,6 +3,7 @@ import { selectSpecs } from '@openshaper/store';
 import type { Tweaks as TweakValues } from './brain/tweak';
 import type { RiderAnswers } from './brain/types';
 import { Chat, newChat, type ChatMemory } from './Chat';
+import { downloadBoardFile, downloadStl } from './downloads';
 import { STRINGS, dirOf, type Lang } from './i18n';
 import { fetchGroveler } from './library';
 import { Questionnaire } from './Questionnaire';
@@ -27,6 +28,17 @@ const CAMERA = {
   position: [-120, -150, 130] as [number, number, number],
   target: [0, 0, 0] as [number, number, number],
 };
+
+const LANG_KEY = 'personal-shaper.lang';
+
+/** The language picked on an earlier visit; Hebrew the first time. */
+function savedLang(): Lang {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'he';
+  } catch {
+    return 'he';
+  }
+}
 
 const NONE = () => () => {};
 const EMPTY: SessionState | null = null;
@@ -63,7 +75,7 @@ function InfoIcon() {
 }
 
 export function App() {
-  const [lang, setLang] = useState<Lang>('he');
+  const [lang, setLang] = useState<Lang>(savedLang);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [tab, setTab] = useState<Tab>('board');
   const [busy, setBusy] = useState(false);
@@ -78,6 +90,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang);
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Storage may be blocked; the choice then lasts for this visit only.
+    }
   }, [lang]);
 
   useEffect(() => {
@@ -243,6 +260,37 @@ export function App() {
                     />
                   )}
                 </Result>
+                {st.outcome.status === 'fitted' && board && (
+                  <section className="downloads">
+                    <h3 className="section">{t.downloadsTitle}</h3>
+                    <div className="dl-row">
+                      <button
+                        type="button"
+                        className="dl"
+                        disabled={tweakBusy}
+                        onClick={() =>
+                          st.outcome?.status === 'fitted' &&
+                          downloadBoardFile(board, st.outcome.facts)
+                        }
+                      >
+                        <strong dir="ltr">.board</strong>
+                        <span>{t.dl_board}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="dl"
+                        disabled={tweakBusy}
+                        onClick={() =>
+                          st.outcome?.status === 'fitted' && downloadStl(board, st.outcome.facts)
+                        }
+                      >
+                        <strong>STL</strong>
+                        <span>{t.dl_stl}</span>
+                      </button>
+                    </div>
+                    <p className="muted small">{t.dl_note}</p>
+                  </section>
+                )}
                 <button type="button" className="secondary" onClick={backToQuestions}>
                   {t.again}
                 </button>

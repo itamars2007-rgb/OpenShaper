@@ -106,5 +106,9 @@
   "tool_get_board": "בדק את הגלשן",
   "tool_fit_board": "התאים גלשן",
   "tool_set_dimensions": "שינה מידות",
-  "tool_set_rocker": "שינה רוקר"
+  "tool_set_rocker": "שינה רוקר",
+  "downloadsTitle": "הורדה",
+  "dl_board": "נפתח בעורך OpenShaper",
+  "dl_stl": "מודל תלת-ממד לצפייה או להדפסת דגם",
+  "dl_note": "מוריד את הגלשן כמו שהוא עכשיו, כולל כוונון הצורה. זה לא קובץ לייצור: לא נבדק במים ולא נבדק ל-CNC."
 }
