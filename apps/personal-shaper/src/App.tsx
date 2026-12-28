@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { selectSpecs } from '@openshaper/store';
-import type { Tweaks as TweakValues } from './brain/tweak';
+import { finChoices, type Shape } from './brain/shape';
 import type { RiderAnswers } from './brain/types';
 import { Chat, newChat, type ChatMemory } from './Chat';
 import { downloadBoardFile, downloadStl } from './downloads';
@@ -125,7 +125,7 @@ export function App() {
 
   // Sliders move freely; the board follows once they rest for a moment.
   const [tweakBusy, setTweakBusy] = useState(false);
-  const tweak = (values: TweakValues) => {
+  const tweak = (values: Shape) => {
     if (!session) return;
     session.previewTweaks(values);
     window.clearTimeout(tweakTimer.current);
@@ -133,7 +133,7 @@ export function App() {
       setTweakBusy(true);
       window.setTimeout(() => {
         try {
-          session.setRocker(values);
+          session.setShape(values);
         } catch {
           // The session put the last accepted rocker back and flagged the error.
         } finally {
@@ -263,6 +263,11 @@ export function App() {
                       ranges={session.ranges}
                       values={st.tweaks}
                       fitted={st.base.tweaks}
+                      thicknessCm={
+                        st.outcome.status === 'fitted' ? st.outcome.facts.maxThicknessCm : 0
+                      }
+                      fins={finChoices(session.family.rules)}
+                      tail={session.family.tail}
                       busy={tweakBusy}
                       error={st.tweakError}
                       onChange={tweak}

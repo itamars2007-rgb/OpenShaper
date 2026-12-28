@@ -677,6 +677,33 @@ h3.section {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
+.tweak-group {
+  margin-bottom: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.tweak-group-title {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.tweak-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.tweak-choice select {
+  min-width: 150px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--card-solid);
+  color: var(--text);
+}
 .tweak-foot {
   display: flex;
   justify-content: space-between;

@@ -12,13 +12,8 @@ import { chooseFamily, type Choice } from './brain/choose';
 import type { FitStep } from './brain/fit';
 import { checkFamilyRules, type RulesReport } from './brain/rules-check';
 import { runFit, type FitOutcome } from './brain/run';
-import {
-  TweakRefused,
-  applyTweaks,
-  tweakRanges,
-  type TweakRange,
-  type Tweaks,
-} from './brain/tweak';
+import { applyShape, shapeOf, shapeRanges, type NumberRange, type Shape } from './brain/shape';
+import { TweakRefused, type Tweaks } from './brain/tweak';
 import type { RiderAnswers } from './brain/types';
 import type { Family } from './library';
 
@@ -31,9 +26,10 @@ export interface SessionState {
   familyId: string;
   choice: Choice | null;
   outcome: FitOutcome | null;
-  /** The fitted board before any rocker tweak: tweaks always start again from it. */
-  base: { board: BezierBoard; outcome: Fitted; tweaks: Tweaks } | null;
-  tweaks: Tweaks | null;
+  /** The fitted board before any shape change: changes always start again from it. */
+  base: { board: BezierBoard; outcome: Fitted; tweaks: Shape } | null;
+  /** The shape controls' values (the board follows once they are applied). */
+  tweaks: Shape | null;
   tweakError: boolean;
 }
 
@@ -49,12 +45,10 @@ export interface DimensionsTarget {
 
 const START: RiderAnswers = { weightKg: 75, level: 'advanced', waves: 'small', paddle: 'average' };
 
-const same = (a: Tweaks, b: Tweaks) =>
-  Math.abs(a.noseRockerCm - b.noseRockerCm) < 0.05 &&
-  Math.abs(a.tailRockerCm - b.tailRockerCm) < 0.05;
+const same = (a: Shape, b: Shape) => JSON.stringify(a) === JSON.stringify(b);
 
 export class Session {
-  private rangesById = new Map<string, TweakRange[]>();
+  private rangesById = new Map<string, NumberRange[]>();
   private state: SessionState = {
     answers: START,
     familyId: '',
@@ -80,12 +74,12 @@ export class Session {
     return this.families.find((f) => f.id === this.state.familyId) ?? this.families[0]!;
   }
 
-  /** The rocker limits of the current family. */
-  get ranges(): TweakRange[] {
+  /** The slider limits of the current family. */
+  get ranges(): NumberRange[] {
     const f = this.family;
     let r = this.rangesById.get(f.id);
     if (!r) {
-      r = tweakRanges(f.rules);
+      r = shapeRanges(f.rules);
       this.rangesById.set(f.id, r);
     }
     return r;
@@ -102,7 +96,7 @@ export class Session {
   }
 
   /** Slider position only (the board follows when setRocker runs). */
-  previewTweaks(tweaks: Tweaks) {
+  previewTweaks(tweaks: Shape) {
     this.set({ tweaks });
   }
 
@@ -119,10 +113,7 @@ export class Session {
     this.set({ familyId: family.id, choice });
     const outcome = runFit(this.store, family, answers);
     if (outcome.status === 'fitted') {
-      const tweaks = {
-        noseRockerCm: outcome.facts.noseRockerCm,
-        tailRockerCm: outcome.facts.tailRockerCm,
-      };
+      const tweaks = shapeOf(outcome.facts);
       const board = this.store.getState().board!;
       this.accepted = tweaks;
       this.set({ answers, outcome, base: { board, outcome, tweaks }, tweaks, tweakError: false });
@@ -140,25 +131,18 @@ export class Session {
     this.set({ outcome: null, base: null, tweaks: null, tweakError: false, choice: null });
   }
 
-  /** The rocker the board has now (the last tweak that was accepted). */
-  private accepted: Tweaks | null = null;
+  /** The shape the board has now (the last change that was accepted). */
+  private accepted: Shape | null = null;
 
-  private rocker(tweaks: Tweaks): Fitted {
+  private rocker(tweaks: Shape): Fitted {
     const base = this.state.base!;
-    const { plan } = base.outcome;
-    const r = applyTweaks(
-      this.store,
-      base.board,
-      tweaks,
-      this.ranges,
-      this.family.rules,
-      { tail: this.family.tail },
-      { lengthCm: plan.lengthCm, widthCm: plan.widthCm, volumeL: plan.volumeL },
-    );
+    const r = applyShape(this.store, base.board, tweaks, this.ranges, this.family.rules, {
+      tail: this.family.tail,
+    });
     return { ...base.outcome, ...r };
   }
 
-  /** Puts the board back to the base plus the last accepted rocker. */
+  /** Puts the board back to the base plus the last accepted shape. */
   private restore() {
     const base = this.state.base!;
     this.store.getState().load(base.board);
@@ -176,8 +160,19 @@ export class Session {
     this.set({ outcome, tweaks });
   }
 
-  /** Nose and tail rocker; throws TweakRefused outside the hard limits. */
-  setRocker(tweaks: Tweaks): Fitted {
+  /** Nose and tail rocker only (the agent's tool); the other values stay. */
+  setRocker(rocker: Tweaks): Fitted {
+    if (!this.state.base) throw new TweakRefused('no fitted board yet');
+    const now = this.accepted ?? this.state.base.tweaks;
+    return this.setShape({ ...now, ...rocker });
+  }
+
+  /**
+   * Every shape value at once. Throws TweakRefused outside the hard limits and
+   * ShapeRejected when the engine or the geometry check refuses; either way the
+   * board goes back to the last accepted shape.
+   */
+  setShape(tweaks: Shape): Fitted {
     if (!this.state.base) throw new TweakRefused('no fitted board yet');
     try {
       const outcome = this.rocker(tweaks);
@@ -194,7 +189,7 @@ export class Session {
   /**
    * New length, width and volume from the template (what the rider asked for in
    * the chat). The family rules decide: a FAIL is refused and the board stays as
-   * it was. A rocker tweak already made is applied again on the new board.
+   * it was. Shape changes already made are applied again on the new board.
    */
   setDimensions(target: DimensionsTarget): DimensionsResult {
     const base = this.state.base;
@@ -238,14 +233,20 @@ export class Session {
         warning: report.summary.warning,
       },
     };
-    const tweaks = { noseRockerCm: facts.noseRockerCm, tailRockerCm: facts.tailRockerCm };
+    const tweaks = shapeOf(facts);
     const board = this.store.getState().board!;
     this.set({ outcome, base: { board, outcome, tweaks }, tweaks, tweakError: false });
     this.accepted = tweaks;
     if (keep) {
+      const kept: Shape = {
+        ...keep,
+        lengthCm: tweaks.lengthCm,
+        widthCm: tweaks.widthCm,
+        volumeL: tweaks.volumeL,
+      };
       try {
-        this.set({ outcome: this.rocker(keep), tweaks: keep });
-        this.accepted = keep;
+        this.set({ outcome: this.rocker(kept), tweaks: kept });
+        this.accepted = kept;
       } catch {
         this.store.getState().load(board);
       }
