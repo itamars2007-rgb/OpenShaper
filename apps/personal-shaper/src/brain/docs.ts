@@ -24,6 +24,10 @@ export function familiesFromDocs(): Family[] {
         spec: readDoc(e.spec),
         fit: readDoc(e.fit),
         rules: readDoc(e.rules),
+        explain:
+          index.explanations && e.explain
+            ? { general: readDoc(index.explanations), family: readDoc(e.explain) }
+            : undefined,
       }),
     )
     .filter((f): f is Family => f !== null);

@@ -4,10 +4,25 @@ import type { FitOutcome } from './brain/run';
 import type { FitStep } from './brain/fit';
 import type { BoardFacts, RuleResult } from './brain/rules-check';
 import type { Level, Paddle, Waves } from './brain/types';
-import { evidenceLabel, fill, type Lang, type StringKey } from './i18n';
+import type { RangeMark } from './brain/range-mark';
+import { evidenceLabel, fill, markName, type Lang, type StringKey } from './i18n';
 import { feetText, inchesText } from './format';
 
 type T = Record<StringKey, string>;
+
+/** Shown wherever the board is, once it left the family's usual ranges. */
+export function MarkBadge({ t, mark, full }: { t: T; mark: RangeMark | null; full?: boolean }) {
+  if (!mark) return null;
+  return (
+    <span className={`mark ${mark.level}`}>
+      <span aria-hidden>!</span>
+      <span>
+        {t[`mark_${mark.level}`]}
+        {full && ': ' + mark.ids.map((id) => t[markName(id)]).join(', ')}
+      </span>
+    </span>
+  );
+}
 type Facts = Pick<BoardFacts, 'lengthCm' | 'maxWidthCm' | 'maxThicknessCm' | 'volumeL'>;
 
 /** Dimension tiles: length as the hero, then width, thickness and volume. */
@@ -144,6 +159,7 @@ export function Result({
   familyName,
   choice,
   names,
+  mark,
   children,
 }: {
   t: T;
@@ -154,6 +170,7 @@ export function Result({
   choice: Choice | null;
   /** Family id to display name, for the choice reasons. */
   names: Record<string, string>;
+  mark: RangeMark | null;
   /** Shown under the dimensions of a fitted board (the shape tweaks). */
   children?: ReactNode;
 }) {
@@ -213,6 +230,7 @@ export function Result({
         </span>
       </div>
       <h2 className="title">{t.yourBoard}</h2>
+      <MarkBadge t={t} mark={mark} full />
       <Specs t={t} facts={facts} />
       {children && (
         <>

@@ -17,7 +17,7 @@ export const LIBRARY_PREFIX = '/library/';
 /** The family index: the one file always served, and the source of the rest. */
 export const INDEX_FILE = 'Board-Library/families.json';
 
-const FILE_KEYS = ['board', 'spec', 'rules', 'fit'] as const;
+const FILE_KEYS = ['board', 'spec', 'rules', 'fit', 'explain'] as const;
 
 /** A library path the server may ever serve: under Board-Library/, a plain relative path. */
 function safeLibraryPath(p: unknown): p is string {
@@ -32,7 +32,8 @@ function safeLibraryPath(p: unknown): p is string {
 }
 
 /**
- * The files of the validated families in the index, plus the index itself.
+ * The files of the validated families in the index, plus the index itself and
+ * the general explanations.
  * Planned families, unknown keys and any path outside Board-Library/ are left
  * out, so a mistake in the index can never expose other folders.
  */
@@ -44,7 +45,8 @@ export function allowedFromIndex(indexText: string): string[] {
   } catch {
     return allowed;
   }
-  const families = (index as { families?: unknown }).families;
+  const { families, explanations } = (index ?? {}) as Record<string, unknown>;
+  if (safeLibraryPath(explanations)) allowed.push(explanations);
   if (!Array.isArray(families)) return allowed;
   for (const f of families as Record<string, unknown>[]) {
     if (!f || f.status !== 'validated') continue;

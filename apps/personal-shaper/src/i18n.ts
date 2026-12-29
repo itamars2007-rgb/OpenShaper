@@ -12,6 +12,9 @@ export type StringKey = keyof typeof en;
 
 export const STRINGS: Record<Lang, Record<StringKey, string>> = { he, en };
 
+/** The name of what a range rule measures, e.g. G-L: the length. */
+export const markName = (ruleId: string) => `rn_${ruleId}` as StringKey;
+
 export const dirOf = (lang: Lang): 'rtl' | 'ltr' => (lang === 'he' ? 'rtl' : 'ltr');
 
 /** Fills {name} placeholders. */

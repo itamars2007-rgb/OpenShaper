@@ -74,6 +74,8 @@ export interface FamilyEntry {
   spec?: string;
   rules?: string;
   fit?: string;
+  /** The family's "shaper says" texts (S4-3); optional. */
+  explain?: string;
   /** Answers this family is best for; used only to rank candidates. */
   prefer?: { level?: Level[]; waves?: Waves[]; paddle?: Paddle[] };
 }
@@ -81,5 +83,7 @@ export interface FamilyEntry {
 export interface FamilyIndex {
   schema: 'personal-shaper.family-index';
   version: string;
+  /** What each parameter does, for every family (S4-3); optional. */
+  explanations?: string;
   families: FamilyEntry[];
 }

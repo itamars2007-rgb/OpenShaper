@@ -10,6 +10,7 @@ import { validateBoard } from '@ps-web/board-validate';
 import { applyFit } from './brain/apply';
 import { chooseFamily, type Choice } from './brain/choose';
 import type { FitStep } from './brain/fit';
+import { rangeMark, type RangeMark } from './brain/range-mark';
 import { checkFamilyRules, type RulesReport } from './brain/rules-check';
 import { runFit, type FitOutcome } from './brain/run';
 import { applyShape, shapeOf, shapeRanges, type NumberRange, type Shape } from './brain/shape';
@@ -83,6 +84,12 @@ export class Session {
       this.rangesById.set(f.id, r);
     }
     return r;
+  }
+
+  /** Set when the board shown now left the family's usual ranges. */
+  get mark(): RangeMark | null {
+    const o = this.state.outcome;
+    return o?.status === 'fitted' ? rangeMark(o.rules, this.family.templateNotes) : null;
   }
 
   subscribe = (fn: () => void) => {

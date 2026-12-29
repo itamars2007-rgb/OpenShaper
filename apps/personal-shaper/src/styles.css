@@ -723,6 +723,91 @@ h3.section {
   cursor: default;
 }
 
+/* --- the shaper says, and the out-of-range mark ---------------------- */
+.says {
+  margin-top: 6px;
+}
+.says-toggle {
+  font-size: 0.8rem;
+}
+.says-body {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.05);
+  border: 1px solid var(--line);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.says-pos {
+  margin: 0 0 8px;
+  color: var(--ok);
+}
+.says-pos.off {
+  color: var(--warn);
+}
+.says-part {
+  margin-top: 8px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line-strong);
+}
+.says-part.on {
+  border-inline-start-color: var(--accent);
+}
+.says-part h5 {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.says-part.on h5 {
+  color: var(--accent);
+}
+.says-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.says-list li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.84rem;
+}
+.says-list .txt {
+  flex: 1;
+}
+.mark {
+  display: inline-flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  color: var(--warn);
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.mark.outside {
+  color: var(--bad);
+  background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+.view-mark {
+  position: absolute;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.view-mark .mark {
+  margin: 0;
+  background: rgba(15, 27, 48, 0.85);
+}
+
 /* --- tabs and chat --------------------------------------------------- */
 
 .tabs {

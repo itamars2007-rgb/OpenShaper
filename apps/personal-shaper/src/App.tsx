@@ -7,7 +7,7 @@ import { downloadBoardFile, downloadStl } from './downloads';
 import { STRINGS, dirOf, fill, type Lang } from './i18n';
 import { fetchFamilies } from './library';
 import { Questionnaire } from './Questionnaire';
-import { Result, Specs } from './Result';
+import { MarkBadge, Result, Specs } from './Result';
 import { Session, type SessionState } from './session';
 import { boardStore } from './store';
 import { Tweaks } from './Tweaks';
@@ -159,6 +159,7 @@ export function App() {
   }, [base, asking, tab]);
 
   const specs = board ? selectSpecs(board) : null;
+  const mark = session?.mark ?? null;
 
   return (
     <div className="page">
@@ -168,6 +169,9 @@ export function App() {
             <Board3DView store={boardStore} className="canvas" initialCamera={CAMERA} />
           </Suspense>
         )}
+        <div className="view-mark" dir={dirOf(lang)} aria-live="polite">
+          <MarkBadge t={t} mark={mark} />
+        </div>
         <span className="view-hint">{t.dragHint}</span>
       </section>
 
@@ -255,6 +259,7 @@ export function App() {
                   familyName={session.family.name}
                   choice={st.choice}
                   names={Object.fromEntries(session.families.map((f) => [f.id, f.name]))}
+                  mark={mark}
                 >
                   {st.base && st.tweaks && (
                     <Tweaks
@@ -268,6 +273,8 @@ export function App() {
                       }
                       fins={finChoices(session.family.rules)}
                       tail={session.family.tail}
+                      familyName={session.family.name}
+                      explanations={session.family.explanations}
                       busy={tweakBusy}
                       error={st.tweakError}
                       onChange={tweak}
@@ -285,7 +292,7 @@ export function App() {
                         disabled={tweakBusy}
                         onClick={() =>
                           st.outcome?.status === 'fitted' &&
-                          downloadBoardFile(board, st.outcome.facts)
+                          downloadBoardFile(board, st.outcome.facts, mark)
                         }
                       >
                         <strong dir="ltr">.board</strong>
@@ -296,13 +303,15 @@ export function App() {
                         className="dl"
                         disabled={tweakBusy}
                         onClick={() =>
-                          st.outcome?.status === 'fitted' && downloadStl(board, st.outcome.facts)
+                          st.outcome?.status === 'fitted' &&
+                          downloadStl(board, st.outcome.facts, mark)
                         }
                       >
                         <strong>STL</strong>
                         <span>{t.dl_stl}</span>
                       </button>
                     </div>
+                    <MarkBadge t={t} mark={mark} full />
                     <p className="muted small">{t.dl_note}</p>
                   </section>
                 )}

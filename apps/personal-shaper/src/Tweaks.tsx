@@ -1,7 +1,10 @@
 import { FIN_SETUP_LABELS, RAIL_PRESETS, type FinSetup } from '@openshaper/kernel';
+import { useState } from 'react';
+import { directionOf, positionOf, railNotes, type Explanations } from './brain/explain';
 import type { NumberId, NumberRange, RailChoice, RailZone, Shape } from './brain/shape';
 import { feetText, inchesText } from './format';
 import { evidenceLabel, fill, type Lang, type StringKey } from './i18n';
+import { Notes, ShaperSays } from './ShaperSays';
 
 type T = Record<StringKey, string>;
 
@@ -60,6 +63,8 @@ export function Tweaks({
   thicknessCm,
   fins,
   tail,
+  familyName,
+  explanations,
   busy,
   error,
   onChange,
@@ -74,21 +79,37 @@ export function Tweaks({
   thicknessCm: number;
   fins: { setup: FinSetup; preferred: boolean }[];
   tail: string;
+  familyName: string;
+  explanations: Explanations | null;
   busy: boolean;
   error: boolean;
   onChange: (v: Shape) => void;
   onReset: () => void;
 }) {
   const changed = JSON.stringify(values) !== JSON.stringify(fitted);
+  // The explanation of a control opens when the rider moves it, below it, so
+  // nothing under the pointer jumps. It stays open until closed.
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const show = (id: string) => setOpen((s) => (s.has(id) ? s : new Set(s).add(id)));
+  const toggle = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  const inFamily = fill(t.says_family, { name: familyName });
+  const rails = explanations && railNotes(explanations, values.rails);
   const byId = new Map(ranges.map((r) => [r.id, r]));
   const slider = (r: NumberRange) => {
     const v = values[r.id];
-    const usual = v >= r.soft[0] - 1e-9 && v <= r.soft[1] + 1e-9;
+    const position = positionOf(r, v);
+    const moved = directionOf(r, v, fitted[r.id]);
+    const texts = explanations?.general.parameters[r.id];
     return (
       <div className="tweak" key={r.id}>
         <div className="tweak-head">
           <label htmlFor={`tw-${r.id}`}>{t[`tw_${r.id}`]}</label>
-          <span className={usual ? 'tweak-val' : 'tweak-val off'} dir="ltr">
+          <span className={position === 'in' ? 'tweak-val' : 'tweak-val off'} dir="ltr">
             {valueText(r.id, v, values)}
           </span>
         </div>
@@ -102,7 +123,10 @@ export function Tweaks({
           step={r.step}
           value={v}
           style={{ background: track(r) }}
-          onChange={(e) => onChange({ ...values, [r.id]: e.target.valueAsNumber })}
+          onChange={(e) => {
+            show(r.id);
+            onChange({ ...values, [r.id]: e.target.valueAsNumber });
+          }}
         />
         <div className="tweak-scale" dir="ltr">
           <span>{endText(r.id, r.hard[0], values)}</span>
@@ -115,6 +139,37 @@ export function Tweaks({
               t: `${inchesText(thicknessCm)} · ${thicknessCm.toFixed(2)} cm`,
             })}
           </p>
+        )}
+        {explanations && texts && (
+          <ShaperSays
+            t={t}
+            lang={lang}
+            id={r.id}
+            open={open.has(r.id)}
+            onToggle={() => toggle(r.id)}
+            parts={[
+              {
+                key: 'more',
+                title: t[`more_${r.id}`],
+                notes: texts.more,
+                active: moved === 'more',
+              },
+              {
+                key: 'less',
+                title: t[`less_${r.id}`],
+                notes: texts.less,
+                active: moved === 'less',
+              },
+              { key: 'family', title: inFamily, notes: explanations.family.parameters[r.id] },
+            ]}
+          >
+            <p className={position === 'in' ? 'says-pos' : 'says-pos off'}>
+              {t[`pos_${position}`]}{' '}
+              <bdi dir="ltr">
+                {valueText(r.id, r.soft[0], values)} – {valueText(r.id, r.soft[1], values)}
+              </bdi>
+            </p>
+          </ShaperSays>
         )}
       </div>
     );
@@ -140,12 +195,13 @@ export function Tweaks({
             <select
               id={`rail-${z}`}
               value={values.rails[z]}
-              onChange={(e) =>
+              onChange={(e) => {
+                show('rails');
                 onChange({
                   ...values,
                   rails: { ...values.rails, [z]: e.target.value as RailChoice },
-                })
-              }
+                });
+              }}
             >
               <option value="template">{t.rail_template}</option>
               {RAIL_PRESETS.map((p) => (
@@ -156,6 +212,25 @@ export function Tweaks({
             </select>
           </div>
         ))}
+        {rails && (
+          <ShaperSays
+            t={t}
+            lang={lang}
+            id="rails"
+            open={open.has('rails')}
+            onToggle={() => toggle('rails')}
+            parts={[
+              { key: 'about', notes: rails.about },
+              ...rails.picked.map((p) => ({
+                key: p.id,
+                title: RAIL_PRESETS.find((x) => x.id === p.id)?.label,
+                notes: p.notes,
+                active: true,
+              })),
+              { key: 'family', title: inFamily, notes: rails.family },
+            ]}
+          />
+        )}
       </div>
 
       <div className="tweak-group">
@@ -165,7 +240,10 @@ export function Tweaks({
           <select
             id="fins"
             value={values.finSetup}
-            onChange={(e) => onChange({ ...values, finSetup: e.target.value as FinSetup })}
+            onChange={(e) => {
+              show('fins');
+              onChange({ ...values, finSetup: e.target.value as FinSetup });
+            }}
           >
             {fins.map((f) => (
               <option key={f.setup} value={f.setup}>
@@ -175,6 +253,24 @@ export function Tweaks({
             ))}
           </select>
         </div>
+        {explanations && (
+          <ShaperSays
+            t={t}
+            lang={lang}
+            id="fins"
+            open={open.has('fins')}
+            onToggle={() => toggle('fins')}
+            parts={[
+              {
+                key: values.finSetup,
+                title: FIN_SETUP_LABELS[values.finSetup],
+                notes: explanations.general.choices.fins.options[values.finSetup] ?? [],
+                active: true,
+              },
+              { key: 'family', title: inFamily, notes: explanations.family.choices.fins },
+            ]}
+          />
+        )}
       </div>
 
       <div className="tweak-group">
@@ -183,6 +279,13 @@ export function Tweaks({
           {fill(t.fixed_tail, { tail })} · {t.fixed_bottom}
         </p>
         <p className="muted small">{t.fixed_note}</p>
+        {explanations && (
+          <Notes
+            t={t}
+            lang={lang}
+            notes={[...explanations.family.fixed.tail, ...explanations.family.fixed.bottom]}
+          />
+        )}
       </div>
 
       <div className="tweak-foot">

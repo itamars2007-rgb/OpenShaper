@@ -5,6 +5,10 @@
  */
 import { readBoardJson } from '@openshaper/io';
 import type { BezierBoard } from '@openshaper/kernel';
+import { measure } from './brain/apply';
+import { buildExplanations, type Explanations } from './brain/explain';
+import { templateNotes } from './brain/range-mark';
+import { checkFamilyRules } from './brain/rules-check';
 import type { FamilyEntry, FamilyIndex, FamilyRules, FitRule } from './brain/types';
 
 export const INDEX_URL = '/library/Board-Library/families.json';
@@ -18,14 +22,20 @@ export interface Family {
   /** From the template's spec: the board file does not carry the tail type. */
   tail: string;
   prefer?: FamilyEntry['prefer'];
+  /** Range rules the verified template itself warns on. */
+  templateNotes: string[];
+  /** "The shaper says"; null when the texts are missing or not approved. */
+  explanations: Explanations | null;
 }
 
-/** The four files of one family, as text. */
+/** The files of one family, as text. */
 export interface FamilyTexts {
   board: string;
   spec: string;
   fit: string;
   rules: string;
+  /** The general and the family explanations, when the index has both. */
+  explain?: { general: string; family: string };
 }
 
 /** Index entries that may be offered: validated and with all four files. */
@@ -44,14 +54,19 @@ type FamilyFiles = Pick<FamilyEntry, 'board' | 'spec' | 'fit' | 'rules'>;
 export function buildFamily(entry: FamilyEntry, t: FamilyTexts): Family | null {
   const spec = JSON.parse(t.spec) as { meta?: { status?: string }; tail?: { type?: string } };
   if (spec.meta?.status !== 'validated') return null;
+  const template = readBoardJson(t.board).board;
+  const rules = JSON.parse(t.rules) as FamilyRules;
+  const tail = spec.tail?.type ?? 'Squash';
   return {
     id: entry.id,
     name: entry.name,
-    template: readBoardJson(t.board).board,
+    template,
     fitRule: JSON.parse(t.fit) as FitRule,
-    rules: JSON.parse(t.rules) as FamilyRules,
-    tail: spec.tail?.type ?? 'Squash',
+    rules,
+    tail,
     prefer: entry.prefer,
+    templateNotes: templateNotes(checkFamilyRules(rules, measure(template, { tail }))),
+    explanations: t.explain ? buildExplanations(t.explain.general, t.explain.family) : null,
   };
 }
 
@@ -63,15 +78,33 @@ async function get(url: string): Promise<string> {
 
 const lib = (rel: string) => '/library/' + rel;
 
+/** The explanations are an extra: without them the sliders still work. */
+async function getOptional(rel: string | undefined): Promise<string | null> {
+  if (!rel) return null;
+  try {
+    return await get(lib(rel));
+  } catch {
+    return null;
+  }
+}
+
 /** Every family that can be offered, in index order. Fails if there is none. */
 export async function fetchFamilies(): Promise<Family[]> {
   const index = JSON.parse(await get(INDEX_URL)) as FamilyIndex;
+  const general = await getOptional(index.explanations);
   const families = await Promise.all(
     offeredEntries(index).map(async (e) => {
       const [board, spec, fit, rules] = await Promise.all(
         [e.board, e.spec, e.fit, e.rules].map((p) => get(lib(p))),
       );
-      return buildFamily(e, { board: board!, spec: spec!, fit: fit!, rules: rules! });
+      const family = general && (await getOptional(e.explain));
+      return buildFamily(e, {
+        board: board!,
+        spec: spec!,
+        fit: fit!,
+        rules: rules!,
+        explain: general && family ? { general, family } : undefined,
+      });
     }),
   );
   const offered = families.filter((f): f is Family => f !== null);
